@@ -88,7 +88,7 @@ testthat::test_that(
   code = {
     .clear_db()
     df <- data.frame(
-      ts    = as.POSIXct(c("2024-01-01", "2024-01-02"), tz = "CET"),
+      ts    = as.POSIXct(c("2024-01-01", "2024-01-02"), tz = "Europe/Brussels"),
       value = c(10.0, 20.0)
     )
     env <- entsoeapi.mcp:::db_store(
@@ -106,7 +106,7 @@ testthat::test_that(
   code = {
     .clear_db()
     df <- data.frame(
-      ts    = as.POSIXct(c("2024-01-01", "2024-01-02"), tz = "CET"),
+      ts    = as.POSIXct(c("2024-01-01", "2024-01-02"), tz = "Europe/Brussels"),
       value = c(42L, 84L)
     )
     env <- entsoeapi.mcp:::db_store(
@@ -128,7 +128,7 @@ testthat::test_that(
   code = {
     .clear_db()
     df <- data.frame(
-      ts    = as.POSIXct(c("2024-01-01 00:00:00"), tz = "CET"),
+      ts    = as.POSIXct(c("2024-01-01 00:00:00"), tz = "Europe/Brussels"),
       value = 1.0
     )
     env <- entsoeapi.mcp:::db_store(
@@ -149,7 +149,7 @@ testthat::test_that(
   code = {
     .clear_db()
     df <- data.frame(
-      dt_start = as.POSIXct(c("2024-01-01"), tz = "CET"),
+      dt_start = as.POSIXct(c("2024-01-01"), tz = "Europe/Brussels"),
       value    = 1.0
     )
     env <- entsoeapi.mcp:::db_store(
@@ -460,7 +460,10 @@ testthat::test_that(
   code = {
     .clear_db()
     df <- data.frame(
-      ts = as.POSIXct(c("2024-01-01", "2024-01-02", "2024-01-03"), tz = "CET"),
+      ts = as.POSIXct(
+        c("2024-01-01", "2024-01-02", "2024-01-03"),
+        tz = "Europe/Brussels"
+      ),
       value = c(10.0, 20.0, 30.0),
       sequence = c(1L, 2L, 1L)
     )
@@ -543,7 +546,10 @@ testthat::test_that(
   code = {
     .clear_db()
     df <- data.frame(
-      ts       = as.POSIXct(c("2024-01-01", "2024-01-02"), tz = "CET"),
+      ts       = as.POSIXct(
+        c("2024-01-01", "2024-01-02"),
+        tz = "Europe/Brussels"
+      ),
       value    = c(1.0, 2.0),
       junk_col = c("X", "X") # constant; not in keep_pattern → dropped
     )

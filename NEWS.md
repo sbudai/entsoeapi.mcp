@@ -28,6 +28,14 @@ editor_options:
 - `elastic_demands()` and `allocation_of_cross_zonal_balancing_cap()` are not
   wrapped: they returned no data for any area or border tried.
 
+## Bug fixes
+
+- **Dates are parsed in `Europe/Brussels`** instead of the legacy `CET` zone,
+  as entsoeapi 1.3.2 does. Newer systems such as Ubuntu 26.04 no longer ship
+  `CET`, and R then silently uses UTC, which shifts every requested period by
+  one or two hours. The offsets are the same (CET in winter, CEST in summer),
+  so results do not change where `CET` exists.
+
 # entsoeapi.mcp 0.6.3
 
 - **Unit EICs survive result slimming**: `slim_ts()` now keeps the
