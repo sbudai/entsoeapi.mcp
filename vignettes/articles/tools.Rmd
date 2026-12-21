@@ -38,7 +38,8 @@ sections <- list(
     "outages_gen_units", "outages_prod_units", "outages_transmission_grid"
   ),
   "Balancing" = c(
-    "imbalance_prices", "imbalance_volumes", "contracted_reserves"
+    "imbalance_prices", "imbalance_volumes", "contracted_reserves",
+    "balancing"
   ),
   "Session DuckDB cache" = c("sql_query", "list_tables", "describe_table")
 )

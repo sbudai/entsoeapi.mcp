@@ -102,6 +102,7 @@ GROUP BY 1 ORDER BY 1
 | Redispatching, countertrading, congestion management costs | `congestion_management` | `type`: `redispatching_internal` (control-area `eic`), `redispatching_cross_border` and `countertrading` (`eic_in`, `eic_out`; try both directions), `costs` (monthly, currency in `ts_currency_unit_name`) |
 | Plant or grid outages | `outages_gen_units`, `outages_prod_units`, `outages_transmission_grid` | |
 | Imbalance price / volume, reserves | `imbalance_prices`, `imbalance_volumes`, `contracted_reserves` | |
+| Activated balancing energy prices, procured balancing capacity, area control error, balancing bids, TSO balancing costs, FCR/FRR/RR capacity, imbalance netting and aFRR/mFRR exchange volumes | `balancing` | `type`: `procured_capacity` (default), `activated_prices`, `current_state`, `aggregated_bids`, `financial`, `fcr_total`, `fcr_shares`, `rr_frr_capacity`, `rr_frr_sharing`, `bid_availability`, `netted_volumes`, `exchanged_volumes` (`eic`); `border_volumes`, `border_capacity_limit` (`eic_in`, `eic_out`) |
 | Platform announcements | `get_news` | |
 
 Each tool's own description lists its remaining codes and options.

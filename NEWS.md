@@ -4,6 +4,30 @@ editor_options:
     wrap: 80
 ---
 
+# entsoeapi.mcp (development version)
+
+## entsoeapi 1.3.2
+
+- **New `balancing` tool**, one tool with a `type` argument so the tool list
+  sent with every request grows by one. Per area (`eic`):
+  `procured_capacity` (default, GL EB 12.3.F, MW and procurement price),
+  `activated_prices` (17.1.F activated balancing energy prices and aFRR
+  cross-border marginal prices), `current_state` (12.3.A area control
+  error), `aggregated_bids` (12.3.E), `financial` (17.1.I TSO expenses and
+  income), `fcr_total` and `fcr_shares` (SO GL 187.2), `rr_frr_capacity`
+  (SO GL 188.4 / 189.3), `rr_frr_sharing` (SO GL 190.1), `bid_availability`
+  (IF mFRR 9.9, aFRR 9.6 / 9.8), `netted_volumes` (IF 3.10) and
+  `exchanged_volumes` (IF 3.16 / 3.17). Per border (`eic_in` acquiring,
+  `eic_out` connecting): `border_volumes` (IF 3.10 / 3.16 / 3.17) and
+  `border_capacity_limit` (IF 4.3 / 4.4). Series that need a reserve type
+  default to the most published one (aFRR, FRR or imbalance netting).
+- **Requires entsoeapi \>= 1.3.2**, which keeps the activation price, the
+  secondary bid quantity and the market product type in the tidy output, and
+  sends the domain parameters the API expects for
+  `changes_to_bid_availability()` and `sharing_of_rr_and_frr_capacity()`.
+- `elastic_demands()` and `allocation_of_cross_zonal_balancing_cap()` are not
+  wrapped: they returned no data for any area or border tried.
+
 # entsoeapi.mcp 0.6.3
 
 - **Unit EICs survive result slimming**: `slim_ts()` now keeps the

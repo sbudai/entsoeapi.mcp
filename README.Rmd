@@ -328,6 +328,25 @@ One tool (`congestion_management`) with a `type` parameter:
 | `imbalance_volumes`   | 17.1.C          | Imbalance volumes             |
 | `contracted_reserves` | 17.1.B          | Contracted balancing reserves |
 
+Plus one tool (`balancing`) with a `type` parameter. Area types take `eic`; border types take `eic_in` (acquiring) and `eic_out` (connecting). Types with a reserve choice default to the `process_type` shown.
+
+| `type` value | ENTSO-E dataset | Description |
+|----|----|----|
+| `procured_capacity` *(default)* | GL EB 12.3.F | Procured balancing capacity (MW) and its price; `A51` aFRR, `A47` mFRR, `A52` FCR |
+| `activated_prices` | 17.1.F | Prices of activated balancing energy and aFRR cross-border marginal prices; optional `business_type` |
+| `current_state` | GL EB 12.3.A | Area control error, per minute (at most 100 days) |
+| `aggregated_bids` | GL EB 12.3.E | Aggregated balancing energy bids; `A51` aFRR, `A47` mFRR, `A46` RR, ... |
+| `financial` | 17.1.I | Monthly balancing expenses and income of the TSO |
+| `fcr_total` | SO GL 187.2 | FCR total capacity of a synchronous area |
+| `fcr_shares` | SO GL 187.2 | FCR share of an LFC block |
+| `rr_frr_capacity` | SO GL 188.4 & 189.3 | Actual FRR (`A56`) or RR (`A46`) capacity |
+| `rr_frr_sharing` | SO GL 190.1 | Sharing of RR and FRR capacity in a synchronous area; `eic`, optional `eic_in` / `eic_out`; `A51` aFRR, `A47` mFRR, `A46` RR |
+| `bid_availability` | IF mFRR 9.9, aFRR 9.6 & 9.8 | Changes to bid availability; `business_type` (default `C46`) |
+| `netted_volumes` | IF 3.10 | Imbalance netting volumes of an area (at most 1 day) |
+| `exchanged_volumes` | IF 3.16 & 3.17 | aFRR (`A51`) / mFRR (`A60`, `A61`) exchanged volumes of an area (at most 1 day) |
+| `border_volumes` | IF 3.10, 3.16 & 3.17 | Netted (`A63`) or exchanged volumes on one border (at most 1 day) |
+| `border_capacity_limit` | IF 4.3 & 4.4 | Balancing capacity limits on a border; `A51` aFRR, `A47` mFRR, `A63` netting |
+
 ### Session DuckDB cache
 
 | Tool | Description |

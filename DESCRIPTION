@@ -12,7 +12,7 @@ Description: Use this MCP for any question about European power/electricity
     for any European country.
 Depends: R (>= 4.2.0)
 Imports:
-    entsoeapi (>= 1.3.1),
+    entsoeapi (>= 1.3.2),
     mcptools,
     ellmer,
     lubridate,

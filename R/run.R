@@ -268,6 +268,7 @@ all_tools <- function() {
     tool_imbalance_prices,  # nolint: object_usage_linter
     tool_imbalance_volumes,  # nolint: object_usage_linter
     tool_contracted_reserves,  # nolint: object_usage_linter
+    tool_balancing,  # nolint: object_usage_linter
 
     # Session DuckDB cache  # nolint: commented_code_linter
     tool_sql_query,  # nolint: object_usage_linter

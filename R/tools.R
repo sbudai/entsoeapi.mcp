@@ -77,6 +77,14 @@
 #' @importFrom entsoeapi imbalance_prices imbalance_volumes contracted_reserves
 #' @importFrom entsoeapi redispatching_internal redispatching_cross_border
 #' @importFrom entsoeapi countertrading costs_of_congestion_management
+#' @importFrom entsoeapi procured_balancing_capacity current_balancing_state
+#' @importFrom entsoeapi aggregated_balancing_energy_bids
+#' @importFrom entsoeapi financial_expenses_and_income fcr_total_capacity
+#' @importFrom entsoeapi shares_of_fcr_capacity rr_and_frr_actual_capacity
+#' @importFrom entsoeapi netted_volumes exchanged_volumes
+#' @importFrom entsoeapi netted_volumes_per_border balancing_border_cap_limit
+#' @importFrom entsoeapi activated_balancing_prices changes_to_bid_availability
+#' @importFrom entsoeapi sharing_of_rr_and_frr_capacity
 tool_area_eic <- tool(
   name = "area_eic",
   fun = \(query = NULL) {
@@ -1503,6 +1511,231 @@ tool_contracted_reserves <- tool(
     process_type = type_string(
       description = paste(
         "Optional reserve type: 'A46' FCR, 'A47' mFRR, 'A51' aFRR, 'A52' RR."
+      ),
+      required = FALSE
+    )
+  )
+)
+
+
+#' Default process type of the `balancing` tool's series that need one.
+#'
+#' The entsoeapi functions behind these series reject a `NULL` process type,
+#' so the tool falls back to the most commonly published one.
+#'
+#' @noRd
+.balancing_default_process <- c(
+  procured_capacity = "A51",
+  aggregated_bids = "A51",
+  rr_frr_capacity = "A56",
+  rr_frr_sharing = "A51",
+  exchanged_volumes = "A51",
+  border_volumes = "A63",
+  border_capacity_limit = "A51"
+)
+
+
+tool_balancing <- tool(
+  name = "balancing",
+  fun = \(
+    period_start, period_end, type = "procured_capacity", eic = NULL,
+    eic_in = NULL, eic_out = NULL, process_type = NULL,
+    market_agreement_type = NULL, business_type = NULL
+  ) {
+    ps <- parse_date(period_start)
+    pe <- parse_date(period_end)
+    if (is.null(process_type) && type %in% names(.balancing_default_process)) {
+      process_type <- .balancing_default_process[[type]]
+    }
+    switch(
+      type,
+      activated_prices = activated_balancing_prices(
+        eic = eic, business_type = business_type,
+        period_start = ps, period_end = pe, tidy_output = TRUE
+      ),
+      procured_capacity = procured_balancing_capacity(
+        eic = eic, process_type = process_type,
+        market_agreement_type = market_agreement_type,
+        period_start = ps, period_end = pe, tidy_output = TRUE
+      ),
+      current_state = current_balancing_state(
+        eic = eic, period_start = ps, period_end = pe, tidy_output = TRUE
+      ),
+      aggregated_bids = aggregated_balancing_energy_bids(
+        eic = eic, process_type = process_type,
+        period_start = ps, period_end = pe, tidy_output = TRUE
+      ),
+      financial = financial_expenses_and_income(
+        eic = eic, period_start = ps, period_end = pe, tidy_output = TRUE
+      ),
+      fcr_total = fcr_total_capacity(
+        eic = eic, period_start = ps, period_end = pe, tidy_output = TRUE
+      ),
+      fcr_shares = shares_of_fcr_capacity(
+        eic = eic, period_start = ps, period_end = pe, tidy_output = TRUE
+      ),
+      rr_frr_capacity = rr_and_frr_actual_capacity(
+        eic = eic, process_type = process_type,
+        period_start = ps, period_end = pe, tidy_output = TRUE
+      ),
+      rr_frr_sharing = sharing_of_rr_and_frr_capacity(
+        eic = eic, process_type = process_type,
+        eic_acquiring = eic_in, eic_connecting = eic_out,
+        period_start = ps, period_end = pe, tidy_output = TRUE
+      ),
+      bid_availability = changes_to_bid_availability(
+        eic = eic,
+        business_type = if (is.null(business_type)) "C46" else business_type,
+        period_start = ps, period_end = pe, tidy_output = TRUE
+      ),
+      netted_volumes = netted_volumes(
+        eic = eic, period_start = ps, period_end = pe, tidy_output = TRUE
+      ),
+      exchanged_volumes = exchanged_volumes(
+        eic = eic, process_type = process_type,
+        period_start = ps, period_end = pe, tidy_output = TRUE
+      ),
+      border_volumes = netted_volumes_per_border(
+        acquiring_eic = eic_in, connecting_eic = eic_out,
+        process_type = process_type,
+        period_start = ps, period_end = pe, tidy_output = TRUE
+      ),
+      border_capacity_limit = balancing_border_cap_limit(
+        eic_in = eic_in, eic_out = eic_out, process_type = process_type,
+        period_start = ps, period_end = pe, tidy_output = TRUE
+      ),
+      stop(
+        "Unknown type '", type, "'. Use: procured_capacity,",
+        " activated_prices, current_state, aggregated_bids, financial,",
+        " fcr_total, fcr_shares, rr_frr_capacity, rr_frr_sharing,",
+        " bid_availability, netted_volumes, exchanged_volumes,",
+        " border_volumes, border_capacity_limit"
+      )
+    ) |>
+      safe_to_cache(
+        prefix = paste0("balancing_", type),
+        args_list = list(
+          eic = eic, eic_in = eic_in, eic_out = eic_out,
+          period_start = period_start, period_end = period_end,
+          type = type, process_type = process_type,
+          market_agreement_type = market_agreement_type,
+          business_type = business_type
+        )
+      )
+  },
+  description = paste(
+    "Get real balancing market data beyond imbalance prices/volumes and",
+    "contracted reserves: activated balancing energy prices, procured",
+    "balancing capacity and its price, area",
+    "control error, aggregated balancing energy bids, TSO balancing expenses",
+    "and income, FCR dimensioning, FRR/RR capacity, and imbalance netting /",
+    "aFRR / mFRR cross-border exchange (PICASSO, MARI, IGCC) volumes.",
+    "Returns actual ENTSO-E data - do NOT generate synthetic values.",
+    "type (per area, needs eic): 'procured_capacity' (default; GL EB 12.3.F,",
+    "MW in ts_point_quantity, price in procurement_price_amount;",
+    "process_type 'A51' aFRR (default), 'A47' mFRR, 'A52' FCR; optional",
+    "market_agreement_type), 'activated_prices' (17.1.F prices of activated",
+    "balancing energy and aFRR cross-border marginal prices, in",
+    "ts_point_activation_price_amount, UP/DOWN in ts_flow_direction_def;",
+    "series differing only in ts_standard_market_product_type are separate",
+    "products, filter on it; optional business_type, e.g. 'A96' aFRR, 'A97'",
+    "mFRR), 'current_state' (12.3.A area control error",
+    "per minute, at most 100 days), 'aggregated_bids' (12.3.E; MW in",
+    "ts_point_quantity and ts_point_secondary_quantity; process_type",
+    "'A51' aFRR (default), 'A47' mFRR, 'A46' RR, 'A60'/'A61' mFRR",
+    "scheduled/direct, 'A67'/'A68' aFRR central/local), 'financial' (17.1.I",
+    "monthly expenses and income in financial_price_amount, UP/DOWN in",
+    "financial_price_direction_def; months to a year are fine), 'fcr_total'",
+    "(SO GL 187.2; eic of a synchronous area, e.g. '10YEU-CONT-SYNC0'",
+    "Continental Europe; yearly), 'fcr_shares' (187.2 share per LFC block,",
+    "e.g. '10YCB-GERMANY--8'; yearly), 'rr_frr_capacity' (SO GL 188.4/189.3;",
+    "process_type 'A56' FRR (default) or 'A46' RR), 'rr_frr_sharing' (SO GL",
+    "190.1 RR/FRR capacity shared within a synchronous area; eic of the",
+    "area, optional eic_in acquiring and eic_out connecting area;",
+    "process_type 'A51' aFRR (default), 'A47' mFRR, 'A46' RR; rarely",
+    "published), 'bid_availability' (IF mFRR 9.9, aFRR 9.6/9.8 changes to",
+    "bid availability; business_type 'C46' dynamic stability limit",
+    "(default), 'C40' conditional bid, 'C41' thermal, 'C42' frequency,",
+    "'C43' voltage, 'C44' current, 'C45' short-circuit current limit;",
+    "rarely published), 'netted_volumes' (IF",
+    "3.10 imbalance netting, at most 1 day), 'exchanged_volumes' (IF",
+    "3.16/3.17; process_type 'A51' aFRR (default), 'A60'/'A61' mFRR; at most",
+    "1 day, very fine-grained: tens of thousands of rows per day). In both",
+    "volume types, rows where the queried eic is in ts_connecting_domain_mrid",
+    "are exports, in ts_acquiring_domain_mrid imports.",
+    "type (per border, needs eic_in and eic_out): 'border_volumes' (IF",
+    "3.10/3.16/3.17 volumes from eic_out (connecting) to eic_in (acquiring);",
+    "process_type 'A63' imbalance netting (default), 'A51' aFRR, 'A60'/'A61'",
+    "mFRR; at most 1 day), 'border_capacity_limit' (IF 4.3/4.4 limits on a",
+    "border between LFC or scheduling areas; process_type 'A51' aFRR",
+    "(default), 'A47' mFRR, 'A63' imbalance netting).",
+    "Not every TSO publishes every series: a result with reason_code 999",
+    "means ENTSO-E has no data for that area and period, so try a",
+    "neighbouring area or another process_type."
+  ),
+  arguments = list(
+    period_start = type_string(
+      description = paste(
+        "Start date YYYY-MM-DD (CET). Keep to 1 day for the volume types and",
+        "1-7 days for 'procured_capacity', 'activated_prices',",
+        "'current_state', 'aggregated_bids' and 'bid_availability'; use",
+        "months to a year for 'financial', 'fcr_total', 'fcr_shares',",
+        "'rr_frr_capacity' and 'rr_frr_sharing'."
+      )
+    ),
+    period_end = type_string(description = "End date YYYY-MM-DD (CET)."),
+    type = type_string(
+      description = paste(
+        "Series: 'procured_capacity' (default), 'activated_prices',",
+        "'current_state', 'aggregated_bids', 'financial', 'fcr_total',",
+        "'fcr_shares', 'rr_frr_capacity', 'rr_frr_sharing',",
+        "'bid_availability', 'netted_volumes', 'exchanged_volumes',",
+        "'border_volumes', 'border_capacity_limit'."
+      ),
+      required = FALSE
+    ),
+    eic = type_string(
+      description = paste(
+        "EIC code of the control area, LFC block or synchronous area, e.g.",
+        "'10YCZ-CEPS-----N', '10YAT-APG------L'. Used with every type except",
+        "'border_volumes' and 'border_capacity_limit'."
+      ),
+      required = FALSE
+    ),
+    eic_in = type_string(
+      description = paste(
+        "EIC code of the in / acquiring area. Used with 'border_volumes',",
+        "'border_capacity_limit' and (optional) 'rr_frr_sharing'."
+      ),
+      required = FALSE
+    ),
+    eic_out = type_string(
+      description = paste(
+        "EIC code of the out / connecting area. Used with 'border_volumes',",
+        "'border_capacity_limit' and (optional) 'rr_frr_sharing'."
+      ),
+      required = FALSE
+    ),
+    process_type = type_string(
+      description = paste(
+        "Reserve or process code; each type's default and allowed codes are",
+        "listed in the tool description. Omit for the default."
+      ),
+      required = FALSE
+    ),
+    market_agreement_type = type_string(
+      description = paste(
+        "Only with 'procured_capacity': 'A01' Daily, 'A02' Weekly, 'A03'",
+        "Monthly, 'A04' Yearly, 'A06' Long term, 'A07' Intraday, 'A13'",
+        "Hourly. Omit for all of them."
+      ),
+      required = FALSE
+    ),
+    business_type = type_string(
+      description = paste(
+        "Only with 'activated_prices' (optional filter, e.g. 'A96' aFRR,",
+        "'A97' mFRR) and 'bid_availability' (default 'C46'; codes in the",
+        "tool description)."
       ),
       required = FALSE
     )
