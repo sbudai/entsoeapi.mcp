@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">entsoeapi.mcp</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.6.3</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -30,9 +30,46 @@
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Changelog</h1>
-      <small>Source: <a href="https://github.com/sbudai/entsoeapi.mcp/blob/v0.6.3/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
+      <small>Source: <a href="https://github.com/sbudai/entsoeapi.mcp/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.7.0" id="entsoeapimcp-070">entsoeapi.mcp 0.7.0<a class="anchor" aria-label="anchor" href="#entsoeapimcp-070"></a></h2>
+<div class="section level3">
+<h3 id="entsoeapi-and-0-7-0">entsoeapi 1.3.2 and 1.3.3<a class="anchor" aria-label="anchor" href="#entsoeapi-and-0-7-0"></a></h3>
+<ul><li>
+<strong>New <code>balancing</code> tool</strong>, one tool with a <code>type</code> argument so the tool list sent with every request grows by one. Per area (<code>eic</code>): <code>procured_capacity</code> (default, GL EB 12.3.F, MW and procurement price), <code>activated_prices</code> (17.1.F activated balancing energy prices and aFRR cross-border marginal prices), <code>current_state</code> (12.3.A area control error), <code>aggregated_bids</code> (12.3.E), <code>financial</code> (17.1.I TSO expenses and income), <code>fcr_total</code> and <code>fcr_shares</code> (SO GL 187.2), <code>rr_frr_capacity</code> (SO GL 188.4 / 189.3), <code>rr_frr_sharing</code> (SO GL 190.1), <code>bid_availability</code> (IF mFRR 9.9, aFRR 9.6 / 9.8), <code>netted_volumes</code> (IF 3.10) and <code>exchanged_volumes</code> (IF 3.16 / 3.17). Per border (<code>eic_in</code> acquiring, <code>eic_out</code> connecting): <code>border_volumes</code> (IF 3.10 / 3.16 / 3.17) and <code>border_capacity_limit</code> (IF 4.3 / 4.4). Series that need a reserve type default to the most published one (aFRR, FRR or imbalance netting).</li>
+<li>
+<strong>Requires entsoeapi &gt;= 1.3.3</strong>. Version 1.3.2 keeps the activation price, the secondary bid quantity and the market product type in the tidy output, and sends the domain parameters the API expects for <code>changes_to_bid_availability()</code> and <code>sharing_of_rr_and_frr_capacity()</code>. Version 1.3.3 retries busy API answers (HTTP 503, 527, 599) and timed-out requests up to 3 times; see the bug fixes below for its EIC cache fix.</li>
+<li>
+<code>elastic_demands()</code> and <code>allocation_of_cross_zonal_balancing_cap()</code> are not wrapped: they returned no data for any area or border tried.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="export-to-csv-or-parquet-0-7-0">Export to CSV or Parquet<a class="anchor" aria-label="anchor" href="#export-to-csv-or-parquet-0-7-0"></a></h3>
+<ul><li>
+<strong>New <code>export_table</code> tool</strong> saves a cached table, or the result of a query on the cached tables, as a CSV or Parquet file in an export folder, and returns only the file name, row and column counts and size, so large tables reach the user’s disk without filling the context window. In the Docker image the folder is <code>/home/mcp/export</code> (<code>ENTSOEAPI_MCP_EXPORT_DIR</code>); mount a folder of the host on it, see the README. The files are written by a separate DuckDB connection that may write to that folder only, so <code>sql_query</code> stays without file access.</li>
+<li>The image’s <code>mcp</code> user now has a fixed uid and gid, 999, which the Podman export setup (<code>--userns=keep-id:uid=999,gid=999</code>) relies on.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="documentation-0-7-0">Documentation<a class="anchor" aria-label="anchor" href="#documentation-0-7-0"></a></h3>
+<ul><li>
+<strong>The README is written for any MCP client</strong>, not only Claude: setup explains the command, arguments and <code>ENTSOE_PAT</code> every client needs, then gives notes for Claude Desktop, Claude Code, Codex, Cursor, Windsurf, VS Code and ChatGPT. It also fixes the location of Claude Desktop’s config file on macOS.</li>
+<li>
+<strong>New “How it works” diagram</strong> (Mermaid) of the client, the container, the session DuckDB, the ENTSO-E API and the export folder.</li>
+<li>
+<strong>Podman</strong> is covered next to Docker (full image name <code>docker.io/sbudai/entsoeapi.mcp</code>, export options for rootless Podman).</li>
+<li>
+<strong>Upgrade guide</strong>: steps for every upgrade, the one-off steps for 0.7.0 (clear the <code>entsoeapi-cache</code> volume once, optional export folder), and pinning a version tag and rolling back.</li>
+<li>The server instructions, README and skill speak of Central European time (CET/CEST) instead of “CET”, and the startup check in the README and the release checklist uses MCP protocol version 2025-06-18, which also shows the server’s instructions.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="bug-fixes-0-7-0">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-0-7-0"></a></h3>
+<ul><li>
+<strong>No more <code>argument "subset" is missing</code> errors</strong> after a failed download of an EIC name table (entsoeapi 1.3.3). entsoeapi used to cache the failed download as if it were the table, and because this server keeps that cache on disk, every tool that adds area names (e.g. <code>energy_prices</code> for DE-LU) failed with this error for up to a day, also after restarts. A failure is no longer cached, and when the names cannot be downloaded the data still comes back, with empty <code>*_name</code> columns.</li>
+<li>
+<strong>Dates are parsed in <code>Europe/Brussels</code></strong> instead of the legacy <code>CET</code> zone, as entsoeapi 1.3.2 does. Newer systems such as Ubuntu 26.04 no longer ship <code>CET</code>, and R then silently uses UTC, which shifts every requested period by one or two hours. The offsets are the same (CET in winter, CEST in summer), so results do not change where <code>CET</code> exists.</li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.6.3" id="entsoeapimcp-063">entsoeapi.mcp 0.6.3<a class="anchor" aria-label="anchor" href="#entsoeapimcp-063"></a></h2>
 <ul><li>

@@ -21,7 +21,7 @@
 
     <a class="navbar-brand me-2" href="index.html">entsoeapi.mcp</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.6.3</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -50,17 +50,37 @@
 <div class="page-header"><h1 id="entsoeapimcp">entsoeapi.mcp<a class="anchor" aria-label="anchor" href="#entsoeapimcp"></a>
 </h1></div>
 <!-- badges: start -->
-<p><img src="https://img.shields.io/badge/tests-131%20passing-brightgreen" alt="Tests"><img src="https://img.shields.io/badge/coverage-99%25-brightgreen" alt="Coverage"><img src="https://img.shields.io/badge/tools-30-blue" alt="Tools"><img src="https://img.shields.io/badge/R-%E2%89%A5%204.2.0-blue" alt="R"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License"></p>
+<p><img src="https://img.shields.io/badge/tests-148%20passing-brightgreen" alt="Tests"><img src="https://img.shields.io/badge/coverage-99%25-brightgreen" alt="Coverage"><img src="https://img.shields.io/badge/tools-32-blue" alt="Tools"><img src="https://img.shields.io/badge/R-%E2%89%A5%204.2.0-blue" alt="R"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License"></p>
 <!-- badges: end -->
-<p>An <a href="https://modelcontextprotocol.io" class="external-link">MCP</a> server that exposes the <a href="https://transparency.entsoe.eu" class="external-link">ENTSO-E Transparency Platform</a> as tools for LLM-enabled applications such as Claude Desktop. Query European electricity market, load, generation, transmission, outages, and balancing data through natural language.</p>
-<p>Built in pure R on top of <a href="https://github.com/krose/entsoeapi" class="external-link"><code>entsoeapi</code></a> and <a href="https://github.com/posit-dev/mcptools" class="external-link"><code>mcptools</code></a>. Distributed as a Docker image — no R installation required for end users.</p>
-<p>Large time-series results are cached in an in-process <strong>DuckDB</strong> inside the container, so the LLM can aggregate, filter, and join via SQL without flooding its context window.</p>
+<p>An <a href="https://modelcontextprotocol.io" class="external-link">MCP</a> server that gives AI assistants live access to the <a href="https://transparency.entsoe.eu" class="external-link">ENTSO-E Transparency Platform</a>: European electricity prices, load, generation, transmission, outages and balancing data, asked for in plain language. It works with any MCP client that can start a local command, such as Claude Desktop, Claude Code, OpenAI Codex, VS Code (GitHub Copilot) or Cursor.</p>
+<p>Built in pure R on top of <a href="https://github.com/krose/entsoeapi" class="external-link"><code>entsoeapi</code></a> and <a href="https://github.com/posit-dev/mcptools" class="external-link"><code>mcptools</code></a>. Distributed as a container image for Docker or Podman — no R installation required.</p>
 <hr>
+<div class="section level2">
+<h2 id="how-it-works">How it works<a class="anchor" aria-label="anchor" href="#how-it-works"></a>
+</h2>
+<pre class="mermaid"><code>flowchart LR
+  user([You]) --&gt;|question| client["MCP client&lt;br/&gt;(Claude, Codex, VS Code, Cursor, …)"]
+  client &lt;--&gt;|"MCP over stdio:&lt;br/&gt;tool calls and short results"| server
+  subgraph container["Container (Docker or Podman)"]
+    server["entsoeapi.mcp&lt;br/&gt;server"] --&gt; pkg["entsoeapi&lt;br/&gt;R package"]
+    server &lt;--&gt;|"full results"| duck[("Session DuckDB&lt;br/&gt;(sandboxed)")]
+  end
+  pkg --&gt;|"HTTPS with your token"| api["ENTSO-E&lt;br/&gt;Transparency Platform"]
+  server --&gt;|"export_table:&lt;br/&gt;CSV or Parquet"| folder[/"Your export folder"/]</code></pre>
+<ol style="list-style-type: decimal">
+<li>Your MCP client starts the server in a container and talks to it over stdio; nothing listens on a network port.</li>
+<li>A data tool fetches from the ENTSO-E API with your token and stores the <strong>full result</strong> in an in-memory DuckDB table inside the container.</li>
+<li>The model gets back only the table name, its schema and a few sample rows, then answers with <code>sql_query</code> (aggregate, filter, join), so a year of 15-minute data never floods its context window.</li>
+<li>When you want the data itself, <code>export_table</code> writes it as a CSV or Parquet file to a folder you mount (optional).</li>
+</ol>
+<p>Your token stays in the container’s environment; the model never sees it. The SQL the model writes runs in a sandbox without file or network access.</p>
+<hr>
+</div>
 <div class="section level2">
 <h2 id="what-you-can-ask">What you can ask<a class="anchor" aria-label="anchor" href="#what-you-can-ask"></a>
 </h2>
 <blockquote>
-<p><em>“What was the actual electricity load in Germany on 3 January 2025?”</em><br><em>“Show me day-ahead prices for France and Germany last Monday.”</em><br><em>“Which generation units in Belgium had unplanned outages this week?”</em><br><em>“What is the installed solar capacity in the Netherlands in 2024?”</em><br><em>“Get the net transfer capacity from Germany to Poland for today.”</em><br><em>“How much did Belgium spend on redispatching each month in 2025?”</em></p>
+<p><em>“What was the actual electricity load in Germany on 3 January 2025?”</em><br><em>“Show me day-ahead prices for France and Germany last Monday.”</em><br><em>“Which generation units in Belgium had unplanned outages this week?”</em><br><em>“What is the installed solar capacity in the Netherlands in 2024?”</em><br><em>“Get the net transfer capacity from Germany to Poland for today.”</em><br><em>“How much did Belgium spend on redispatching each month in 2025?”</em><br><em>“Save the 2025 day-ahead prices of DE-LU as a Parquet file.”</em></p>
 </blockquote>
 <hr>
 </div>
@@ -80,14 +100,16 @@
 </tr></thead>
 <tbody>
 <tr>
-<td><a href="https://docs.docker.com/get-docker/" class="external-link">Docker</a></td>
+<td>
+<a href="https://docs.docker.com/get-docker/" class="external-link">Docker</a> or <a href="https://podman.io/docs/installation" class="external-link">Podman</a>
+</td>
 <td>Runs the server container</td>
-<td>Any version that supports <code>docker run</code>.</td>
+<td>Any version that supports <code>run</code>, <code>exec</code> and named volumes.</td>
 </tr>
 <tr>
-<td><a href="https://claude.com/download" class="external-link">Claude Desktop</a></td>
-<td>MCP client</td>
-<td>Claude Desktop, Claude Code, Codex, or any MCP client that can run a local command (see <a href="#other-mcp-clients">Other MCP clients</a>)</td>
+<td>An MCP client</td>
+<td>Talks to the server</td>
+<td>Any client that can run a local command (stdio transport), e.g. Claude Desktop, Claude Code, Codex, VS Code, Cursor. See <a href="#client-notes">Client notes</a>.</td>
 </tr>
 <tr>
 <td><a href="https://transparency.entsoe.eu/usrm/user/createPublicUser" class="external-link">ENTSO-E API token</a></td>
@@ -114,36 +136,30 @@
 </ol>
 </div>
 <div class="section level3">
-<h3 id="step-2--pull-the-docker-image-using-cli">Step 2 — Pull the Docker image using CLI<a class="anchor" aria-label="anchor" href="#step-2--pull-the-docker-image-using-cli"></a>
+<h3 id="step-2--pull-the-image">Step 2 — Pull the image<a class="anchor" aria-label="anchor" href="#step-2--pull-the-image"></a>
 </h3>
-<div class="sourceCode" id="cb1"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a><span class="ex">docker</span> pull sbudai/entsoeapi.mcp:latest</span></code></pre></div>
+<div class="sourceCode" id="cb2"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a><span class="ex">docker</span> pull sbudai/entsoeapi.mcp:latest</span></code></pre></div>
+<p>With Podman, use the full image name, here and in every configuration below:</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a><span class="ex">podman</span> pull docker.io/sbudai/entsoeapi.mcp:latest</span></code></pre></div>
 <p>Or build from source (see <a href="#building-from-source">Building from source</a> below).</p>
 </div>
 <div class="section level3">
-<h3 id="step-3--configure-mcp-server-settings-of-claude-desktop">Step 3 — Configure MCP server settings of Claude Desktop<a class="anchor" aria-label="anchor" href="#step-3--configure-mcp-server-settings-of-claude-desktop"></a>
+<h3 id="step-3--register-the-server-with-your-mcp-client">Step 3 — Register the server with your MCP client<a class="anchor" aria-label="anchor" href="#step-3--register-the-server-with-your-mcp-client"></a>
 </h3>
-<p>Open (or create) your Claude Desktop config file:</p>
-<ul>
-<li>
-<strong>macOS / Linux</strong>: <code>~/.config/Claude/claude_desktop_config.json</code>
-</li>
-<li>
-<strong>Windows</strong>: <code>%APPDATA%\Claude\claude_desktop_config.json</code>
-</li>
-</ul>
-<p>Add the <code>entsoe</code> entry under <code>"mcpServers"</code> (macOS / Linux):</p>
-<div class="sourceCode" id="cb2"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a><span class="fu">{</span></span>
-<span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a>  <span class="dt">"mcpServers"</span><span class="fu">:</span> <span class="fu">{</span></span>
-<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a>    <span class="dt">"entsoe"</span><span class="fu">:</span> <span class="fu">{</span></span>
-<span id="cb2-4"><a href="#cb2-4" tabindex="-1"></a>      <span class="dt">"command"</span><span class="fu">:</span> <span class="st">"sh"</span><span class="fu">,</span></span>
-<span id="cb2-5"><a href="#cb2-5" tabindex="-1"></a>      <span class="dt">"args"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"-c"</span><span class="ot">,</span> <span class="st">"docker start entsoeapi.mcp &gt;/dev/null 2&gt;&amp;1 || docker run -d --rm --init --name entsoeapi.mcp -v entsoeapi-cache:/home/mcp/.cache sbudai/entsoeapi.mcp:latest entsoeapi-mcp-idle &gt;/dev/null 2&gt;&amp;1; for i in 1 2 3 4 5 6 7 8 9 10; do docker exec entsoeapi.mcp true &gt;/dev/null 2&gt;&amp;1 &amp;&amp; break; sleep 1; done; exec docker exec -i -e ENTSOE_PAT entsoeapi.mcp Rscript -e 'entsoeapi.mcp::run()'"</span><span class="ot">]</span><span class="fu">,</span></span>
-<span id="cb2-6"><a href="#cb2-6" tabindex="-1"></a>      <span class="dt">"env"</span><span class="fu">:</span> <span class="fu">{</span></span>
-<span id="cb2-7"><a href="#cb2-7" tabindex="-1"></a>        <span class="dt">"ENTSOE_PAT"</span><span class="fu">:</span> <span class="st">"your-entsoe-api-token-here"</span></span>
-<span id="cb2-8"><a href="#cb2-8" tabindex="-1"></a>      <span class="fu">}</span></span>
-<span id="cb2-9"><a href="#cb2-9" tabindex="-1"></a>    <span class="fu">}</span></span>
-<span id="cb2-10"><a href="#cb2-10" tabindex="-1"></a>  <span class="fu">}</span></span>
-<span id="cb2-11"><a href="#cb2-11" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
-<p>Every Claude session (chat, Claude Code, Cowork) starts its own MCP server. With this entry they all share <strong>one container, named <code>entsoeapi.mcp</code></strong>, and each session runs its own server process inside it, with its own DuckDB cache:</p>
+<p>Every MCP client needs the same three things: a <strong>command</strong>, its <strong>arguments</strong>, and the <strong><code>ENTSOE_PAT</code></strong> environment variable holding your token. Most clients (Claude Desktop, Claude Code’s <code>.mcp.json</code>, Cursor, Windsurf and others) take them in this JSON form; <a href="#client-notes">Client notes</a> shows where each client keeps it and the formats of the others.</p>
+<p><strong>Recommended on macOS and Linux — one shared container:</strong></p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a>  <span class="dt">"mcpServers"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a>    <span class="dt">"entsoe"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb4-4"><a href="#cb4-4" tabindex="-1"></a>      <span class="dt">"command"</span><span class="fu">:</span> <span class="st">"sh"</span><span class="fu">,</span></span>
+<span id="cb4-5"><a href="#cb4-5" tabindex="-1"></a>      <span class="dt">"args"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"-c"</span><span class="ot">,</span> <span class="st">"docker start entsoeapi.mcp &gt;/dev/null 2&gt;&amp;1 || docker run -d --rm --init --name entsoeapi.mcp -v entsoeapi-cache:/home/mcp/.cache sbudai/entsoeapi.mcp:latest entsoeapi-mcp-idle &gt;/dev/null 2&gt;&amp;1; for i in 1 2 3 4 5 6 7 8 9 10; do docker exec entsoeapi.mcp true &gt;/dev/null 2&gt;&amp;1 &amp;&amp; break; sleep 1; done; exec docker exec -i -e ENTSOE_PAT entsoeapi.mcp Rscript -e 'entsoeapi.mcp::run()'"</span><span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb4-6"><a href="#cb4-6" tabindex="-1"></a>      <span class="dt">"env"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb4-7"><a href="#cb4-7" tabindex="-1"></a>        <span class="dt">"ENTSOE_PAT"</span><span class="fu">:</span> <span class="st">"your-entsoe-api-token-here"</span></span>
+<span id="cb4-8"><a href="#cb4-8" tabindex="-1"></a>      <span class="fu">}</span></span>
+<span id="cb4-9"><a href="#cb4-9" tabindex="-1"></a>    <span class="fu">}</span></span>
+<span id="cb4-10"><a href="#cb4-10" tabindex="-1"></a>  <span class="fu">}</span></span>
+<span id="cb4-11"><a href="#cb4-11" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
+<p>Every session of your client (each chat, each coding session) starts its own MCP server. With this entry they all share <strong>one container, named <code>entsoeapi.mcp</code></strong>, and each session runs its own server process inside it, with its own DuckDB cache:</p>
 <ul>
 <li>
 <code>docker start … || docker run -d …</code> — reuses the running <code>entsoeapi.mcp</code> container, or creates it when there is none</li>
@@ -155,69 +171,114 @@
 </li>
 <li>the <code>for</code> loop — waits for the container when two sessions start at the same moment</li>
 <li>
-<code>docker exec -i -e ENTSOE_PAT</code> — runs this session’s server, keeping stdin open for the MCP stdio transport and forwarding the token from Claude Desktop</li>
+<code>docker exec -i -e ENTSOE_PAT</code> — runs this session’s server, keeping stdin open for the MCP stdio transport and forwarding the token from your client’s configuration</li>
 <li>
 <code>-v entsoeapi-cache:/home/mcp/.cache</code> — optional; keeps the downloaded EIC code tables in a named volume for a day, so the EIC lookup tools answer instantly in later sessions instead of re-downloading them</li>
 </ul>
-<p>On Windows, or without <code>sh</code>, start one container per session instead; <code>--rm</code> removes it when the session ends:</p>
-<div class="sourceCode" id="cb3"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a><span class="st">"entsoe"</span><span class="er">:</span> <span class="fu">{</span></span>
-<span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a>  <span class="dt">"command"</span><span class="fu">:</span> <span class="st">"docker"</span><span class="fu">,</span></span>
-<span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a>  <span class="dt">"args"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"run"</span><span class="ot">,</span> <span class="st">"--rm"</span><span class="ot">,</span> <span class="st">"-i"</span><span class="ot">,</span> <span class="st">"--init"</span><span class="ot">,</span> <span class="st">"-e"</span><span class="ot">,</span> <span class="st">"ENTSOE_PAT"</span><span class="ot">,</span> <span class="st">"-v"</span><span class="ot">,</span> <span class="st">"entsoeapi-cache:/home/mcp/.cache"</span><span class="ot">,</span> <span class="st">"sbudai/entsoeapi.mcp:latest"</span><span class="ot">]</span><span class="fu">,</span></span>
-<span id="cb3-4"><a href="#cb3-4" tabindex="-1"></a>  <span class="dt">"env"</span><span class="fu">:</span> <span class="fu">{</span></span>
-<span id="cb3-5"><a href="#cb3-5" tabindex="-1"></a>    <span class="dt">"ENTSOE_PAT"</span><span class="fu">:</span> <span class="st">"your-entsoe-api-token-here"</span></span>
-<span id="cb3-6"><a href="#cb3-6" tabindex="-1"></a>  <span class="fu">}</span></span>
-<span id="cb3-7"><a href="#cb3-7" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
-<p>When switching from the per-session setup to the shared container, quit Claude Desktop and remove the leftover unnamed containers once:</p>
-<div class="sourceCode" id="cb4"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a><span class="ex">docker</span> ps <span class="at">-q</span> <span class="at">--filter</span> ancestor=sbudai/entsoeapi.mcp:latest <span class="kw">|</span> <span class="fu">xargs</span> <span class="at">-r</span> docker rm <span class="at">-f</span></span></code></pre></div>
+<p><strong>On Windows, or without <code>sh</code> — one container per session;</strong> <code>--rm</code> removes it when the session ends:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb5-2"><a href="#cb5-2" tabindex="-1"></a>  <span class="dt">"mcpServers"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb5-3"><a href="#cb5-3" tabindex="-1"></a>    <span class="dt">"entsoe"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb5-4"><a href="#cb5-4" tabindex="-1"></a>      <span class="dt">"command"</span><span class="fu">:</span> <span class="st">"docker"</span><span class="fu">,</span></span>
+<span id="cb5-5"><a href="#cb5-5" tabindex="-1"></a>      <span class="dt">"args"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"run"</span><span class="ot">,</span> <span class="st">"--rm"</span><span class="ot">,</span> <span class="st">"-i"</span><span class="ot">,</span> <span class="st">"--init"</span><span class="ot">,</span> <span class="st">"-e"</span><span class="ot">,</span> <span class="st">"ENTSOE_PAT"</span><span class="ot">,</span> <span class="st">"-v"</span><span class="ot">,</span> <span class="st">"entsoeapi-cache:/home/mcp/.cache"</span><span class="ot">,</span> <span class="st">"sbudai/entsoeapi.mcp:latest"</span><span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb5-6"><a href="#cb5-6" tabindex="-1"></a>      <span class="dt">"env"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb5-7"><a href="#cb5-7" tabindex="-1"></a>        <span class="dt">"ENTSOE_PAT"</span><span class="fu">:</span> <span class="st">"your-entsoe-api-token-here"</span></span>
+<span id="cb5-8"><a href="#cb5-8" tabindex="-1"></a>      <span class="fu">}</span></span>
+<span id="cb5-9"><a href="#cb5-9" tabindex="-1"></a>    <span class="fu">}</span></span>
+<span id="cb5-10"><a href="#cb5-10" tabindex="-1"></a>  <span class="fu">}</span></span>
+<span id="cb5-11"><a href="#cb5-11" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
+<p><strong>With Podman,</strong> write <code>podman</code> wherever these entries say <code>docker</code>, and <code>docker.io/sbudai/entsoeapi.mcp:latest</code> as the image; everything else stays the same, rootless Podman included. To receive exported files, add the folder mount described in <a href="#exporting-to-csv-or-parquet">Exporting to CSV or Parquet</a>.</p>
+<p>When switching from the per-session setup to the shared container, quit your client and remove the leftover unnamed containers once:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a><span class="ex">docker</span> ps <span class="at">-q</span> <span class="at">--filter</span> ancestor=sbudai/entsoeapi.mcp:latest <span class="kw">|</span> <span class="fu">xargs</span> <span class="at">-r</span> docker rm <span class="at">-f</span></span></code></pre></div>
 </div>
 <div class="section level3">
-<h3 id="step-4--restart-claude-desktop-and-verify">Step 4 — Restart Claude Desktop and verify<a class="anchor" aria-label="anchor" href="#step-4--restart-claude-desktop-and-verify"></a>
+<h3 id="step-4--restart-your-client-and-verify">Step 4 — Restart your client and verify<a class="anchor" aria-label="anchor" href="#step-4--restart-your-client-and-verify"></a>
 </h3>
-<p>Restart Claude Desktop to load the new MCP server configuration. You should see <strong>entsoe</strong> listed under the tools panel.</p>
-<p>Test with a simple query:</p>
+<p>Restart your client, or start a new session, so it launches the server. It should list an <strong>entsoe</strong> server with 32 tools (in Claude Code and Codex, <code>/mcp</code> shows it). Then ask:</p>
 <blockquote>
 <p><em>“What is the EIC code for Germany?”</em></p>
 </blockquote>
-<p>Claude should call the <code>area_eic</code> tool and return a list of German bidding zones and control areas.</p>
+<p>The model should call the <code>area_eic</code> tool and return a list of German bidding zones and control areas.</p>
 </div>
 <div class="section level3">
-<h3 id="other-mcp-clients">Other MCP clients<a class="anchor" aria-label="anchor" href="#other-mcp-clients"></a>
+<h3 id="client-notes">Client notes<a class="anchor" aria-label="anchor" href="#client-notes"></a>
 </h3>
-<p>The server speaks MCP over <strong>stdio</strong>, so any client that can launch a local command works. Do Steps 1–2 first; only the client-side registration differs.</p>
+<p>The server speaks MCP over <strong>stdio</strong>, so any client that can launch a local command works. Do Steps 1–2 first; only where and how the entry of Step 3 is registered differs.</p>
+<div class="section level4">
+<h4 id="claude-desktop">Claude Desktop<a class="anchor" aria-label="anchor" href="#claude-desktop"></a>
+</h4>
+<p>Paste the Step 3 JSON into the config file, merging it with an existing <code>"mcpServers"</code> block, then restart Claude Desktop:</p>
+<ul>
+<li>
+<strong>macOS</strong>: <code>~/Library/Application Support/Claude/claude_desktop_config.json</code>
+</li>
+<li>
+<strong>Windows</strong>: <code>%APPDATA%\Claude\claude_desktop_config.json</code>
+</li>
+<li>
+<strong>Linux</strong>: <code>~/.config/Claude/claude_desktop_config.json</code>
+</li>
+</ul>
+<p><strong>Settings → Developer → Edit Config</strong> opens it on every system.</p>
+<p>All Claude sessions on the machine (chat, Claude Code, Cowork) then share the one <code>entsoeapi.mcp</code> container.</p>
+</div>
 <div class="section level4">
 <h4 id="claude-code">Claude Code<a class="anchor" aria-label="anchor" href="#claude-code"></a>
 </h4>
 <p>Register the server once for all your projects (<code>--scope user</code>), using the simple one-container-per-session form:</p>
-<div class="sourceCode" id="cb5"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a><span class="ex">claude</span> mcp add entsoe <span class="at">--scope</span> user <span class="dt">\</span></span>
-<span id="cb5-2"><a href="#cb5-2" tabindex="-1"></a>  <span class="at">-e</span> ENTSOE_PAT=your-entsoe-api-token-here <span class="dt">\</span></span>
-<span id="cb5-3"><a href="#cb5-3" tabindex="-1"></a>  <span class="at">--</span> docker run <span class="at">--rm</span> <span class="at">-i</span> <span class="at">--init</span> <span class="at">-e</span> ENTSOE_PAT <span class="dt">\</span></span>
-<span id="cb5-4"><a href="#cb5-4" tabindex="-1"></a>     <span class="at">-v</span> entsoeapi-cache:/home/mcp/.cache sbudai/entsoeapi.mcp:latest</span></code></pre></div>
-<p>To use the shared <code>entsoeapi.mcp</code> container from Step 3 instead, paste that same <code>"entsoe"</code> entry into a <code>.mcp.json</code> file in your project root (or into <code>~/.claude.json</code> under <code>"mcpServers"</code>). Then check it with:</p>
-<div class="sourceCode" id="cb6"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a><span class="ex">claude</span> mcp list</span></code></pre></div>
+<div class="sourceCode" id="cb7"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb7-1"><a href="#cb7-1" tabindex="-1"></a><span class="ex">claude</span> mcp add entsoe <span class="at">--scope</span> user <span class="dt">\</span></span>
+<span id="cb7-2"><a href="#cb7-2" tabindex="-1"></a>  <span class="at">-e</span> ENTSOE_PAT=your-entsoe-api-token-here <span class="dt">\</span></span>
+<span id="cb7-3"><a href="#cb7-3" tabindex="-1"></a>  <span class="at">--</span> docker run <span class="at">--rm</span> <span class="at">-i</span> <span class="at">--init</span> <span class="at">-e</span> ENTSOE_PAT <span class="dt">\</span></span>
+<span id="cb7-4"><a href="#cb7-4" tabindex="-1"></a>     <span class="at">-v</span> entsoeapi-cache:/home/mcp/.cache sbudai/entsoeapi.mcp:latest</span></code></pre></div>
+<p>To use the shared <code>entsoeapi.mcp</code> container instead, paste the Step 3 JSON into a <code>.mcp.json</code> file in your project root (or into <code>~/.claude.json</code> under <code>"mcpServers"</code>). Then check it with:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb8-1"><a href="#cb8-1" tabindex="-1"></a><span class="ex">claude</span> mcp list</span></code></pre></div>
 <p>Inside a session, <code>/mcp</code> shows the connection status. Use <code>--scope project</code> to write the entry to <code>.mcp.json</code> and share it with your team (keep the token out of the committed file, e.g. with <code>"ENTSOE_PAT": "${ENTSOE_PAT}"</code>).</p>
 </div>
 <div class="section level4">
 <h4 id="codex-cli-ide-extension-and-desktop-app">Codex (CLI, IDE extension and desktop app)<a class="anchor" aria-label="anchor" href="#codex-cli-ide-extension-and-desktop-app"></a>
 </h4>
 <p>Codex keeps MCP servers in <code>~/.codex/config.toml</code>, shared by all its front-ends. Either use the CLI:</p>
-<div class="sourceCode" id="cb7"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb7-1"><a href="#cb7-1" tabindex="-1"></a><span class="ex">codex</span> mcp add entsoe <span class="dt">\</span></span>
-<span id="cb7-2"><a href="#cb7-2" tabindex="-1"></a>  <span class="at">--env</span> ENTSOE_PAT=your-entsoe-api-token-here <span class="dt">\</span></span>
-<span id="cb7-3"><a href="#cb7-3" tabindex="-1"></a>  <span class="at">--</span> docker run <span class="at">--rm</span> <span class="at">-i</span> <span class="at">--init</span> <span class="at">-e</span> ENTSOE_PAT <span class="dt">\</span></span>
-<span id="cb7-4"><a href="#cb7-4" tabindex="-1"></a>     <span class="at">-v</span> entsoeapi-cache:/home/mcp/.cache sbudai/entsoeapi.mcp:latest</span></code></pre></div>
+<div class="sourceCode" id="cb9"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb9-1"><a href="#cb9-1" tabindex="-1"></a><span class="ex">codex</span> mcp add entsoe <span class="dt">\</span></span>
+<span id="cb9-2"><a href="#cb9-2" tabindex="-1"></a>  <span class="at">--env</span> ENTSOE_PAT=your-entsoe-api-token-here <span class="dt">\</span></span>
+<span id="cb9-3"><a href="#cb9-3" tabindex="-1"></a>  <span class="at">--</span> docker run <span class="at">--rm</span> <span class="at">-i</span> <span class="at">--init</span> <span class="at">-e</span> ENTSOE_PAT <span class="dt">\</span></span>
+<span id="cb9-4"><a href="#cb9-4" tabindex="-1"></a>     <span class="at">-v</span> entsoeapi-cache:/home/mcp/.cache sbudai/entsoeapi.mcp:latest</span></code></pre></div>
 <p>or edit the file directly (this variant uses the shared container):</p>
-<div class="sourceCode" id="cb8"><pre class="sourceCode toml"><code class="sourceCode toml"><span id="cb8-1"><a href="#cb8-1" tabindex="-1"></a><span class="kw">[mcp_servers.entsoe]</span></span>
-<span id="cb8-2"><a href="#cb8-2" tabindex="-1"></a><span class="dt">command</span> <span class="op">=</span> <span class="st">"sh"</span></span>
-<span id="cb8-3"><a href="#cb8-3" tabindex="-1"></a><span class="dt">args</span> <span class="op">=</span> <span class="op">[</span><span class="st">"-c"</span><span class="op">,</span> <span class="st">"docker start entsoeapi.mcp &gt;/dev/null 2&gt;&amp;1 || docker run -d --rm --init --name entsoeapi.mcp -v entsoeapi-cache:/home/mcp/.cache sbudai/entsoeapi.mcp:latest entsoeapi-mcp-idle &gt;/dev/null 2&gt;&amp;1; for i in 1 2 3 4 5 6 7 8 9 10; do docker exec entsoeapi.mcp true &gt;/dev/null 2&gt;&amp;1 &amp;&amp; break; sleep 1; done; exec docker exec -i -e ENTSOE_PAT entsoeapi.mcp Rscript -e 'entsoeapi.mcp::run()'"</span><span class="op">]</span></span>
-<span id="cb8-4"><a href="#cb8-4" tabindex="-1"></a><span class="dt">env</span> <span class="op">=</span> <span class="op">{ </span><span class="dt">ENTSOE_PAT</span><span class="op"> =</span> <span class="st">"your-entsoe-api-token-here"</span><span class="op"> }</span></span>
-<span id="cb8-5"><a href="#cb8-5" tabindex="-1"></a><span class="dt">startup_timeout_sec</span> <span class="op">=</span> <span class="dv">30</span></span></code></pre></div>
+<div class="sourceCode" id="cb10"><pre class="sourceCode toml"><code class="sourceCode toml"><span id="cb10-1"><a href="#cb10-1" tabindex="-1"></a><span class="kw">[mcp_servers.entsoe]</span></span>
+<span id="cb10-2"><a href="#cb10-2" tabindex="-1"></a><span class="dt">command</span> <span class="op">=</span> <span class="st">"sh"</span></span>
+<span id="cb10-3"><a href="#cb10-3" tabindex="-1"></a><span class="dt">args</span> <span class="op">=</span> <span class="op">[</span><span class="st">"-c"</span><span class="op">,</span> <span class="st">"docker start entsoeapi.mcp &gt;/dev/null 2&gt;&amp;1 || docker run -d --rm --init --name entsoeapi.mcp -v entsoeapi-cache:/home/mcp/.cache sbudai/entsoeapi.mcp:latest entsoeapi-mcp-idle &gt;/dev/null 2&gt;&amp;1; for i in 1 2 3 4 5 6 7 8 9 10; do docker exec entsoeapi.mcp true &gt;/dev/null 2&gt;&amp;1 &amp;&amp; break; sleep 1; done; exec docker exec -i -e ENTSOE_PAT entsoeapi.mcp Rscript -e 'entsoeapi.mcp::run()'"</span><span class="op">]</span></span>
+<span id="cb10-4"><a href="#cb10-4" tabindex="-1"></a><span class="dt">env</span> <span class="op">=</span> <span class="op">{ </span><span class="dt">ENTSOE_PAT</span><span class="op"> =</span> <span class="st">"your-entsoe-api-token-here"</span><span class="op"> }</span></span>
+<span id="cb10-5"><a href="#cb10-5" tabindex="-1"></a><span class="dt">startup_timeout_sec</span> <span class="op">=</span> <span class="dv">30</span></span></code></pre></div>
 <p><code>startup_timeout_sec</code> leaves room for the first container start. Run <code>codex mcp list</code> (or <code>/mcp</code> in the Codex TUI) to verify.</p>
+</div>
+<div class="section level4">
+<h4 id="cursor-windsurf-and-other-mcpservers-clients">Cursor, Windsurf and other <code>mcpServers</code> clients<a class="anchor" aria-label="anchor" href="#cursor-windsurf-and-other-mcpservers-clients"></a>
+</h4>
+<p>These take the Step 3 JSON as it is: in Cursor <code>~/.cursor/mcp.json</code> (all projects) or <code>.cursor/mcp.json</code> (one project), in Windsurf <code>~/.codeium/windsurf/mcp_config.json</code>. Other clients usually document a file of the same shape.</p>
+</div>
+<div class="section level4">
+<h4 id="vs-code-github-copilot">VS Code (GitHub Copilot)<a class="anchor" aria-label="anchor" href="#vs-code-github-copilot"></a>
+</h4>
+<p>VS Code reads <code>.vscode/mcp.json</code> in a workspace (or the user-level file opened with <strong>MCP: Open User Configuration</strong>). Its top-level key is <code>"servers"</code>, not <code>"mcpServers"</code>, and each entry names its transport:</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb11-1"><a href="#cb11-1" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb11-2"><a href="#cb11-2" tabindex="-1"></a>  <span class="dt">"servers"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb11-3"><a href="#cb11-3" tabindex="-1"></a>    <span class="dt">"entsoe"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb11-4"><a href="#cb11-4" tabindex="-1"></a>      <span class="dt">"type"</span><span class="fu">:</span> <span class="st">"stdio"</span><span class="fu">,</span></span>
+<span id="cb11-5"><a href="#cb11-5" tabindex="-1"></a>      <span class="dt">"command"</span><span class="fu">:</span> <span class="st">"docker"</span><span class="fu">,</span></span>
+<span id="cb11-6"><a href="#cb11-6" tabindex="-1"></a>      <span class="dt">"args"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"run"</span><span class="ot">,</span> <span class="st">"--rm"</span><span class="ot">,</span> <span class="st">"-i"</span><span class="ot">,</span> <span class="st">"--init"</span><span class="ot">,</span> <span class="st">"-e"</span><span class="ot">,</span> <span class="st">"ENTSOE_PAT"</span><span class="ot">,</span> <span class="st">"-v"</span><span class="ot">,</span> <span class="st">"entsoeapi-cache:/home/mcp/.cache"</span><span class="ot">,</span> <span class="st">"sbudai/entsoeapi.mcp:latest"</span><span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb11-7"><a href="#cb11-7" tabindex="-1"></a>      <span class="dt">"env"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb11-8"><a href="#cb11-8" tabindex="-1"></a>        <span class="dt">"ENTSOE_PAT"</span><span class="fu">:</span> <span class="st">"your-entsoe-api-token-here"</span></span>
+<span id="cb11-9"><a href="#cb11-9" tabindex="-1"></a>      <span class="fu">}</span></span>
+<span id="cb11-10"><a href="#cb11-10" tabindex="-1"></a>    <span class="fu">}</span></span>
+<span id="cb11-11"><a href="#cb11-11" tabindex="-1"></a>  <span class="fu">}</span></span>
+<span id="cb11-12"><a href="#cb11-12" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
+<p>The shared-container form works here too: use <code>"command": "sh"</code> and the <code>"args"</code> of Step 3.</p>
 </div>
 <div class="section level4">
 <h4 id="chatgpt-desktop">ChatGPT Desktop<a class="anchor" aria-label="anchor" href="#chatgpt-desktop"></a>
 </h4>
 <p>ChatGPT cannot launch a local stdio server: it only connects to <strong>remote MCP servers reachable over HTTPS</strong> (a custom connector, which needs Developer mode and a plan that offers it). To use this server there you have to put an HTTP bridge in front of it, for example a stdio-to-Streamable-HTTP proxy such as <code>mcp-proxy</code> or <code>supergateway</code> running the same <code>docker run --rm -i --init -e ENTSOE_PAT … sbudai/entsoeapi.mcp:latest</code> command, published through an HTTPS tunnel or reverse proxy. Then in ChatGPT open <strong>Settings → Connectors → Advanced → Developer mode</strong>, create a connector and enter the public URL of the bridge.</p>
 <blockquote>
-<p>This route is not tested by the project, and the menu names change between ChatGPT releases. The bridge exposes a server that spends <em>your</em> ENTSO-E token, so protect it with authentication and never publish it unauthenticated. If you only need a desktop client, Claude Desktop, Claude Code or Codex above are the zero-bridge options.</p>
+<p>The ChatGPT, Cursor, Windsurf and VS Code routes are not tested by the project, and menu names and file locations change between releases. A ChatGPT bridge exposes a server that spends <em>your</em> ENTSO-E token, so protect it with authentication and never publish it unauthenticated. If you only need a desktop client, the clients above that start a local command are the zero-bridge options.</p>
 </blockquote>
 <hr>
 </div>
@@ -226,25 +287,51 @@
 <div class="section level2">
 <h2 id="upgrading">Upgrading<a class="anchor" aria-label="anchor" href="#upgrading"></a>
 </h2>
-<p>The client configuration does not change between versions, only the image behind it does. Check what is new in <a href="NEWS.html">NEWS.md</a>, then:</p>
-<div class="sourceCode" id="cb9"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb9-1"><a href="#cb9-1" tabindex="-1"></a><span class="ex">docker</span> pull sbudai/entsoeapi.mcp:latest</span></code></pre></div>
+<p>The client configuration does not change between versions, only the image behind it does. Check what is new in <a href="NEWS.html">NEWS.md</a>, then follow the steps for your setup.</p>
+<div class="section level3">
+<h3 id="every-upgrade">Every upgrade<a class="anchor" aria-label="anchor" href="#every-upgrade"></a>
+</h3>
+<ol style="list-style-type: decimal">
+<li>
+<p>Pull the new image (Podman: <code>podman pull docker.io/sbudai/entsoeapi.mcp:latest</code>):</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb12-1"><a href="#cb12-1" tabindex="-1"></a><span class="ex">docker</span> pull sbudai/entsoeapi.mcp:latest</span></code></pre></div>
+</li>
+<li>
+<p><strong>Shared container</strong> (the recommended Step 3 entry, also used by the Codex <code>config.toml</code> block): a running <code>entsoeapi.mcp</code> container keeps using the <em>old</em> image, and new sessions attach to it. Stop it so that the next session recreates it from the new image (it also stops by itself 10 minutes after the last session ended):</p>
+<div class="sourceCode" id="cb13"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb13-1"><a href="#cb13-1" tabindex="-1"></a><span class="ex">docker</span> stop entsoeapi.mcp</span></code></pre></div>
+<p><strong>One container per session</strong> (the <code>docker run --rm -i</code> entries): nothing to do, the next session starts from the new image.<br><strong>Native R</strong>: reinstall the package, e.g. <code>git pull</code> in your clone, then <code>R CMD INSTALL /path/to/entsoeapi.mcp</code>, and restart R sessions that had it loaded.</p>
+</li>
+<li><p>Restart your client, or start a new session, so it launches the server again; the config files and your token stay as they are.</p></li>
+<li>
+<p>Check which version you got:</p>
+<div class="sourceCode" id="cb14"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb14-1"><a href="#cb14-1" tabindex="-1"></a><span class="ex">docker</span> run <span class="at">--rm</span> sbudai/entsoeapi.mcp:latest Rscript <span class="at">-e</span> <span class="st">'cat(as.character(packageVersion("entsoeapi.mcp")))'</span></span></code></pre></div>
+</li>
+</ol>
+</div>
+<div class="section level3">
+<h3 id="upgrading-to-070">Upgrading to 0.7.0<a class="anchor" aria-label="anchor" href="#upgrading-to-070"></a>
+</h3>
+<p>0.7.0 adds the <code>balancing</code> and <code>export_table</code> tools (32 in all) and requires entsoeapi 1.3.3; the client configuration stays as it is. Two one-off steps:</p>
 <ul>
 <li>
-<p><strong>Shared container</strong> (the recommended Step 3 entry, also used by the Codex <code>config.toml</code> block): a running <code>entsoeapi.mcp</code> container keeps using the <em>old</em> image, and new sessions attach to it. Stop it so that the next session recreates it from the new image:</p>
-<div class="sourceCode" id="cb10"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb10-1"><a href="#cb10-1" tabindex="-1"></a><span class="ex">docker</span> stop entsoeapi.mcp</span></code></pre></div>
-<p>It also stops by itself 10 minutes after the last session ended.</p>
+<p><strong>Clear the EIC cache volume once.</strong> Earlier entsoeapi versions could store a <em>failed</em> download of an EIC code table in the <code>entsoeapi-cache</code> volume, which showed up as <code>argument "subset" is missing</code> errors. 0.7.0 no longer fails on such an entry, but area names could stay empty until it expires (up to a day). Remove the volume after stopping the container; the next session refills it:</p>
+<div class="sourceCode" id="cb15"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb15-1"><a href="#cb15-1" tabindex="-1"></a><span class="ex">docker</span> stop entsoeapi.mcp</span>
+<span id="cb15-2"><a href="#cb15-2" tabindex="-1"></a><span class="ex">docker</span> volume rm entsoeapi-cache</span></code></pre></div>
 </li>
-<li><p><strong>One container per session</strong> (the <code>docker run --rm -i</code> entries): nothing more to do, the next session starts from the new image.</p></li>
-<li><p><strong>Native R</strong>: reinstall the package, e.g. <code>git pull</code> in your clone, then <code>R CMD INSTALL /path/to/entsoeapi.mcp</code>.</p></li>
+<li><p><strong>Optional: mount an export folder</strong> if you want <code>export_table</code> to save files on your computer; see <a href="#exporting-to-csv-or-parquet">Exporting to CSV or Parquet</a>. In the shared-container entry the mount goes into the <code>docker run -d …</code> part, so stop the container after changing it.</p></li>
 </ul>
-<p>Then restart your client, or start a new session, so it launches the server again; the config files and your token stay as they are. To check which version you got:</p>
-<div class="sourceCode" id="cb11"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb11-1"><a href="#cb11-1" tabindex="-1"></a><span class="ex">docker</span> run <span class="at">--rm</span> sbudai/entsoeapi.mcp:latest Rscript <span class="at">-e</span> <span class="st">'cat(as.character(packageVersion("entsoeapi.mcp")))'</span></span></code></pre></div>
+</div>
+<div class="section level3">
+<h3 id="pinning-a-version-and-rolling-back">Pinning a version and rolling back<a class="anchor" aria-label="anchor" href="#pinning-a-version-and-rolling-back"></a>
+</h3>
+<p><code>:latest</code> always follows the newest release. To upgrade only when you choose, use a version tag in the configuration instead, e.g. <code>sbudai/entsoeapi.mcp:v0.7.0</code> (the tags are listed on <a href="https://hub.docker.com/r/sbudai/entsoeapi.mcp/tags" class="external-link">Docker Hub</a>). To roll back, put the previous tag in the configuration, run <code>docker stop entsoeapi.mcp</code> for the shared container, and restart your client.</p>
 <hr>
 </div>
+</div>
 <div class="section level2">
-<h2 id="available-tools-30">Available tools (30)<a class="anchor" aria-label="anchor" href="#available-tools-30"></a>
+<h2 id="available-tools-32">Available tools (32)<a class="anchor" aria-label="anchor" href="#available-tools-32"></a>
 </h2>
-<p>The 22 time-series tools return a compact envelope pointing at a cached DuckDB table (<code>{table, rows, schema, preview, SQL hint}</code>). Use <code>sql_query</code> to aggregate or join. EIC lookup tools and <code>get_news</code> return CSV directly. All date parameters use <strong>CET timezone</strong> and <strong>YYYY-MM-DD format</strong>.</p>
+<p>The 22 time-series tools return a compact envelope pointing at a cached DuckDB table (<code>{table, rows, schema, preview, SQL hint}</code>). Use <code>sql_query</code> to aggregate or join. EIC lookup tools and <code>get_news</code> return CSV directly. All date parameters use <strong>Central European time (CET/CEST)</strong> and <strong>YYYY-MM-DD format</strong>.</p>
 <div class="section level3">
 <h3 id="eic-lookup">EIC lookup<a class="anchor" aria-label="anchor" href="#eic-lookup"></a>
 </h3>
@@ -616,6 +703,95 @@
 </tr>
 </tbody>
 </table>
+<p>Plus one tool (<code>balancing</code>) with a <code>type</code> parameter. Area types take <code>eic</code>; border types take <code>eic_in</code> (acquiring) and <code>eic_out</code> (connecting). Types with a reserve choice default to the <code>process_type</code> shown.</p>
+<table class="table">
+<colgroup>
+<col width="33%">
+<col width="33%">
+<col width="33%">
+</colgroup>
+<thead><tr>
+<th>
+<code>type</code> value</th>
+<th>ENTSO-E dataset</th>
+<th>Description</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>
+<code>procured_capacity</code> <em>(default)</em>
+</td>
+<td>GL EB 12.3.F</td>
+<td>Procured balancing capacity (MW) and its price; <code>A51</code> aFRR, <code>A47</code> mFRR, <code>A52</code> FCR</td>
+</tr>
+<tr>
+<td><code>activated_prices</code></td>
+<td>17.1.F</td>
+<td>Prices of activated balancing energy and aFRR cross-border marginal prices; optional <code>business_type</code>
+</td>
+</tr>
+<tr>
+<td><code>current_state</code></td>
+<td>GL EB 12.3.A</td>
+<td>Area control error, per minute (at most 100 days)</td>
+</tr>
+<tr>
+<td><code>aggregated_bids</code></td>
+<td>GL EB 12.3.E</td>
+<td>Aggregated balancing energy bids; <code>A51</code> aFRR, <code>A47</code> mFRR, <code>A46</code> RR, …</td>
+</tr>
+<tr>
+<td><code>financial</code></td>
+<td>17.1.I</td>
+<td>Monthly balancing expenses and income of the TSO</td>
+</tr>
+<tr>
+<td><code>fcr_total</code></td>
+<td>SO GL 187.2</td>
+<td>FCR total capacity of a synchronous area</td>
+</tr>
+<tr>
+<td><code>fcr_shares</code></td>
+<td>SO GL 187.2</td>
+<td>FCR share of an LFC block</td>
+</tr>
+<tr>
+<td><code>rr_frr_capacity</code></td>
+<td>SO GL 188.4 &amp; 189.3</td>
+<td>Actual FRR (<code>A56</code>) or RR (<code>A46</code>) capacity</td>
+</tr>
+<tr>
+<td><code>rr_frr_sharing</code></td>
+<td>SO GL 190.1</td>
+<td>Sharing of RR and FRR capacity in a synchronous area; <code>eic</code>, optional <code>eic_in</code> / <code>eic_out</code>; <code>A51</code> aFRR, <code>A47</code> mFRR, <code>A46</code> RR</td>
+</tr>
+<tr>
+<td><code>bid_availability</code></td>
+<td>IF mFRR 9.9, aFRR 9.6 &amp; 9.8</td>
+<td>Changes to bid availability; <code>business_type</code> (default <code>C46</code>)</td>
+</tr>
+<tr>
+<td><code>netted_volumes</code></td>
+<td>IF 3.10</td>
+<td>Imbalance netting volumes of an area (at most 1 day)</td>
+</tr>
+<tr>
+<td><code>exchanged_volumes</code></td>
+<td>IF 3.16 &amp; 3.17</td>
+<td>aFRR (<code>A51</code>) / mFRR (<code>A60</code>, <code>A61</code>) exchanged volumes of an area (at most 1 day)</td>
+</tr>
+<tr>
+<td><code>border_volumes</code></td>
+<td>IF 3.10, 3.16 &amp; 3.17</td>
+<td>Netted (<code>A63</code>) or exchanged volumes on one border (at most 1 day)</td>
+</tr>
+<tr>
+<td><code>border_capacity_limit</code></td>
+<td>IF 4.3 &amp; 4.4</td>
+<td>Balancing capacity limits on a border; <code>A51</code> aFRR, <code>A47</code> mFRR, <code>A63</code> netting</td>
+</tr>
+</tbody>
+</table>
 </div>
 <div class="section level3">
 <h3 id="session-duckdb-cache">Session DuckDB cache<a class="anchor" aria-label="anchor" href="#session-duckdb-cache"></a>
@@ -642,41 +818,45 @@
 <td><code>describe_table</code></td>
 <td>Schema + row count + N sample rows for one named table.</td>
 </tr>
+<tr>
+<td><code>export_table</code></td>
+<td>Save a cached table, or a query result, as a CSV or Parquet file in your export folder. Returns only the file name, row and column counts and size, never the rows. See <a href="#exporting-to-csv-or-parquet">Exporting to CSV or Parquet</a>.</td>
+</tr>
 </tbody>
 </table>
-<p>Every time-series tool inserts its full result into an in-memory DuckDB table and returns an envelope. The envelope tells Claude — in every call — that statistics must be computed via <code>sql_query</code>, never from the schema sample, and warns when several <code>TimeSeries</code> are stacked together in one cached table. This is the real envelope for Austrian day-ahead prices on 12 October 2026: one day of 15-minute prices, but 288 rows, because the document holds classification sequence 2, sequence 1, and sequence 1 again under a third <code>ts_mrid</code>:</p>
-<div class="sourceCode" id="cb12"><pre class="sourceCode R"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" tabindex="-1"></a><span class="co"># table: energy_prices_2c603b</span></span>
-<span id="cb12-2"><a href="#cb12-2" tabindex="-1"></a><span class="co"># rows: 288</span></span>
-<span id="cb12-3"><a href="#cb12-3" tabindex="-1"></a><span class="co"># columns: ts_in_domain_name VARCHAR, ts_out_domain_name VARCHAR, type VARCHAR, type_def VARCHAR, market_agreement_type VARCHAR, market_agreement_type_def VARCHAR, ts_auction_type VARCHAR, ts_auction_type_def VARCHAR, ts_business_type VARCHAR, ts_business_type_def VARCHAR, ts_time_interval_start TIMESTAMP, ts_time_interval_end TIMESTAMP, ts_mrid DOUBLE, ts_point_dt_start TIMESTAMP, ts_point_dt_start_cet TIMESTAMP, ts_point_price_amount DOUBLE, ts_currency_unit_name VARCHAR, ts_price_measure_unit_name VARCHAR, ts_classification_sequence_position DOUBLE</span></span>
-<span id="cb12-4"><a href="#cb12-4" tabindex="-1"></a><span class="co"># ------------------------------------------------------------</span></span>
-<span id="cb12-5"><a href="#cb12-5" tabindex="-1"></a><span class="co"># IMPORTANT - read before using this result:</span></span>
-<span id="cb12-6"><a href="#cb12-6" tabindex="-1"></a><span class="co">#   This is a CACHED TABLE, not a result set. The rows below</span></span>
-<span id="cb12-7"><a href="#cb12-7" tabindex="-1"></a><span class="co">#   are a SCHEMA SAMPLE only - they are NOT representative of</span></span>
-<span id="cb12-8"><a href="#cb12-8" tabindex="-1"></a><span class="co">#   the data, may omit other series, and MUST NOT be used for</span></span>
-<span id="cb12-9"><a href="#cb12-9" tabindex="-1"></a><span class="co">#   any analysis. NEVER compute averages, totals, min/max,</span></span>
-<span id="cb12-10"><a href="#cb12-10" tabindex="-1"></a><span class="co">#   counts, or any statistic from this sample.</span></span>
-<span id="cb12-11"><a href="#cb12-11" tabindex="-1"></a><span class="co">#   ALWAYS call sql_query(...) against the table named above</span></span>
-<span id="cb12-12"><a href="#cb12-12" tabindex="-1"></a><span class="co">#   for ANY aggregation, filter, statistic, or join.</span></span>
-<span id="cb12-13"><a href="#cb12-13" tabindex="-1"></a><span class="co"># ------------------------------------------------------------</span></span>
-<span id="cb12-14"><a href="#cb12-14" tabindex="-1"></a><span class="co"># time: ts_point_dt_start is UTC; ts_point_dt_start_cet is the same</span></span>
-<span id="cb12-15"><a href="#cb12-15" tabindex="-1"></a><span class="co">#   instant in Central European wall-clock time (CET/CEST, DST</span></span>
-<span id="cb12-16"><a href="#cb12-16" tabindex="-1"></a><span class="co">#   handled). Group by it for local days and hours; do not shift</span></span>
-<span id="cb12-17"><a href="#cb12-17" tabindex="-1"></a><span class="co">#   by a fixed INTERVAL.</span></span>
-<span id="cb12-18"><a href="#cb12-18" tabindex="-1"></a><span class="co"># </span><span class="al">WARNING</span><span class="co">: multiple series present in this table:</span></span>
-<span id="cb12-19"><a href="#cb12-19" tabindex="-1"></a><span class="co">#   ts_classification_sequence_position: 1, 2     (filter explicitly; do not assume one)</span></span>
-<span id="cb12-20"><a href="#cb12-20" tabindex="-1"></a><span class="co">#   ts_mrid: 1, 2, 3     (filter explicitly; do not assume one)</span></span>
-<span id="cb12-21"><a href="#cb12-21" tabindex="-1"></a><span class="co"># schema sample (5 of 288 rows; do not use for analysis):</span></span>
-<span id="cb12-22"><a href="#cb12-22" tabindex="-1"></a><span class="st">"ts_in_domain_name"</span>,<span class="st">"ts_out_domain_name"</span>,<span class="st">"type"</span>,<span class="st">"type_def"</span>,<span class="st">"market_agreement_type"</span>,<span class="st">"market_agreement_type_def"</span>,<span class="st">"ts_auction_type"</span>,<span class="st">"ts_auction_type_def"</span>,<span class="st">"ts_business_type"</span>,<span class="st">"ts_business_type_def"</span>,<span class="st">"ts_time_interval_start"</span>,<span class="st">"ts_time_interval_end"</span>,<span class="st">"ts_mrid"</span>,<span class="st">"ts_point_dt_start"</span>,<span class="st">"ts_point_dt_start_cet"</span>,<span class="st">"ts_point_price_amount"</span>,<span class="st">"ts_currency_unit_name"</span>,<span class="st">"ts_price_measure_unit_name"</span>,<span class="st">"ts_classification_sequence_position"</span></span>
-<span id="cb12-23"><a href="#cb12-23" tabindex="-1"></a><span class="st">"Austria"</span>,<span class="st">"Austria"</span>,<span class="st">"A44"</span>,<span class="st">"Price Document"</span>,<span class="st">"A01"</span>,<span class="st">"Daily contract"</span>,<span class="st">"A01"</span>,<span class="st">"Implicit"</span>,<span class="st">"A62"</span>,<span class="st">"Spot price"</span>,<span class="dv">2026-10-11</span> <span class="dv">22</span><span class="sc">:</span><span class="dv">00</span><span class="sc">:</span><span class="dv">00</span>,<span class="dv">2026-10-12</span> <span class="dv">22</span><span class="sc">:</span><span class="dv">00</span><span class="sc">:</span><span class="dv">00</span>,<span class="dv">1</span>,<span class="dv">2026-10-11</span> <span class="dv">22</span><span class="sc">:</span><span class="dv">00</span><span class="sc">:</span><span class="dv">00</span>,<span class="dv">2026-10-12</span> <span class="dv">00</span><span class="sc">:</span><span class="dv">00</span><span class="sc">:</span><span class="dv">00</span>,<span class="fl">195.36</span>,<span class="st">"EUR"</span>,<span class="st">"MWH"</span>,<span class="dv">2</span></span>
-<span id="cb12-24"><a href="#cb12-24" tabindex="-1"></a><span class="st">"Austria"</span>,<span class="st">"Austria"</span>,<span class="st">"A44"</span>,<span class="st">"Price Document"</span>,<span class="st">"A01"</span>,<span class="st">"Daily contract"</span>,<span class="st">"A01"</span>,<span class="st">"Implicit"</span>,<span class="st">"A62"</span>,<span class="st">"Spot price"</span>,<span class="dv">2026-10-11</span> <span class="dv">22</span><span class="sc">:</span><span class="dv">00</span><span class="sc">:</span><span class="dv">00</span>,<span class="dv">2026-10-12</span> <span class="dv">22</span><span class="sc">:</span><span class="dv">00</span><span class="sc">:</span><span class="dv">00</span>,<span class="dv">1</span>,<span class="dv">2026-10-11</span> <span class="dv">22</span><span class="sc">:</span><span class="dv">15</span><span class="sc">:</span><span class="dv">00</span>,<span class="dv">2026-10-12</span> <span class="dv">00</span><span class="sc">:</span><span class="dv">15</span><span class="sc">:</span><span class="dv">00</span>,<span class="fl">190.12</span>,<span class="st">"EUR"</span>,<span class="st">"MWH"</span>,<span class="dv">2</span></span>
-<span id="cb12-25"><a href="#cb12-25" tabindex="-1"></a><span class="st">"Austria"</span>,<span class="st">"Austria"</span>,<span class="st">"A44"</span>,<span class="st">"Price Document"</span>,<span class="st">"A01"</span>,<span class="st">"Daily contract"</span>,<span class="st">"A01"</span>,<span class="st">"Implicit"</span>,<span class="st">"A62"</span>,<span class="st">"Spot price"</span>,<span class="dv">2026-10-11</span> <span class="dv">22</span><span class="sc">:</span><span class="dv">00</span><span class="sc">:</span><span class="dv">00</span>,<span class="dv">2026-10-12</span> <span class="dv">22</span><span class="sc">:</span><span class="dv">00</span><span class="sc">:</span><span class="dv">00</span>,<span class="dv">1</span>,<span class="dv">2026-10-11</span> <span class="dv">22</span><span class="sc">:</span><span class="dv">30</span><span class="sc">:</span><span class="dv">00</span>,<span class="dv">2026-10-12</span> <span class="dv">00</span><span class="sc">:</span><span class="dv">30</span><span class="sc">:</span><span class="dv">00</span>,<span class="fl">178.49</span>,<span class="st">"EUR"</span>,<span class="st">"MWH"</span>,<span class="dv">2</span></span>
-<span id="cb12-26"><a href="#cb12-26" tabindex="-1"></a><span class="st">"Austria"</span>,<span class="st">"Austria"</span>,<span class="st">"A44"</span>,<span class="st">"Price Document"</span>,<span class="st">"A01"</span>,<span class="st">"Daily contract"</span>,<span class="st">"A01"</span>,<span class="st">"Implicit"</span>,<span class="st">"A62"</span>,<span class="st">"Spot price"</span>,<span class="dv">2026-10-11</span> <span class="dv">22</span><span class="sc">:</span><span class="dv">00</span><span class="sc">:</span><span class="dv">00</span>,<span class="dv">2026-10-12</span> <span class="dv">22</span><span class="sc">:</span><span class="dv">00</span><span class="sc">:</span><span class="dv">00</span>,<span class="dv">1</span>,<span class="dv">2026-10-11</span> <span class="dv">22</span><span class="sc">:</span><span class="dv">45</span><span class="sc">:</span><span class="dv">00</span>,<span class="dv">2026-10-12</span> <span class="dv">00</span><span class="sc">:</span><span class="dv">45</span><span class="sc">:</span><span class="dv">00</span>,<span class="fl">178.24</span>,<span class="st">"EUR"</span>,<span class="st">"MWH"</span>,<span class="dv">2</span></span>
-<span id="cb12-27"><a href="#cb12-27" tabindex="-1"></a><span class="st">"Austria"</span>,<span class="st">"Austria"</span>,<span class="st">"A44"</span>,<span class="st">"Price Document"</span>,<span class="st">"A01"</span>,<span class="st">"Daily contract"</span>,<span class="st">"A01"</span>,<span class="st">"Implicit"</span>,<span class="st">"A62"</span>,<span class="st">"Spot price"</span>,<span class="dv">2026-10-11</span> <span class="dv">22</span><span class="sc">:</span><span class="dv">00</span><span class="sc">:</span><span class="dv">00</span>,<span class="dv">2026-10-12</span> <span class="dv">22</span><span class="sc">:</span><span class="dv">00</span><span class="sc">:</span><span class="dv">00</span>,<span class="dv">1</span>,<span class="dv">2026-10-11</span> <span class="dv">23</span><span class="sc">:</span><span class="dv">00</span><span class="sc">:</span><span class="dv">00</span>,<span class="dv">2026-10-12</span> <span class="dv">01</span><span class="sc">:</span><span class="dv">00</span><span class="sc">:</span><span class="dv">00</span>,<span class="dv">190</span>,<span class="st">"EUR"</span>,<span class="st">"MWH"</span>,<span class="dv">2</span></span>
-<span id="cb12-28"><a href="#cb12-28" tabindex="-1"></a><span class="co"># suggested query: SELECT date_trunc('week', ts_point_dt_start_cet) AS wk, AVG(ts_point_price_amount) FROM energy_prices_2c603b GROUP BY 1 ORDER BY 1</span></span></code></pre></div>
-<p>Note that <code>ts_point_dt_start</code> is UTC (22:00 UTC is midnight in Vienna in summer), while <code>ts_point_dt_start_cet</code> holds the same instant in Central European wall-clock time, with daylight saving applied. The server computes it in R because the sandboxed DuckDB cannot load its time-zone extension, and a fixed <code>+ INTERVAL 2 HOUR</code> shift is wrong on changeover days. The sample rows show only sequence 2, so Claude would filter first, e.g. <code>WHERE ts_classification_sequence_position = 1 AND ts_mrid = 2</code>, then group by <code>ts_point_dt_start_cet</code>.</p>
-<p>The cache lives for the lifetime of one Claude session (its own MCP server process). Identical queries within a session reuse the same table — no second API hit.</p>
+<p>Every time-series tool inserts its full result into an in-memory DuckDB table and returns an envelope. The envelope tells the model — in every call — that statistics must be computed via <code>sql_query</code>, never from the schema sample, and warns when several <code>TimeSeries</code> are stacked together in one cached table. This is the real envelope for Austrian day-ahead prices on 12 October 2026: one day of 15-minute prices, but 288 rows, because the document holds classification sequence 2, sequence 1, and sequence 1 again under a third <code>ts_mrid</code>:</p>
+<div class="sourceCode" id="cb16"><pre class="sourceCode R"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" tabindex="-1"></a><span class="co"># table: energy_prices_2c603b</span></span>
+<span id="cb16-2"><a href="#cb16-2" tabindex="-1"></a><span class="co"># rows: 288</span></span>
+<span id="cb16-3"><a href="#cb16-3" tabindex="-1"></a><span class="co"># columns: ts_in_domain_name VARCHAR, ts_out_domain_name VARCHAR, type VARCHAR, type_def VARCHAR, market_agreement_type VARCHAR, market_agreement_type_def VARCHAR, ts_auction_type VARCHAR, ts_auction_type_def VARCHAR, ts_business_type VARCHAR, ts_business_type_def VARCHAR, ts_time_interval_start TIMESTAMP, ts_time_interval_end TIMESTAMP, ts_mrid DOUBLE, ts_point_dt_start TIMESTAMP, ts_point_dt_start_cet TIMESTAMP, ts_point_price_amount DOUBLE, ts_currency_unit_name VARCHAR, ts_price_measure_unit_name VARCHAR, ts_classification_sequence_position DOUBLE</span></span>
+<span id="cb16-4"><a href="#cb16-4" tabindex="-1"></a><span class="co"># ------------------------------------------------------------</span></span>
+<span id="cb16-5"><a href="#cb16-5" tabindex="-1"></a><span class="co"># IMPORTANT - read before using this result:</span></span>
+<span id="cb16-6"><a href="#cb16-6" tabindex="-1"></a><span class="co">#   This is a CACHED TABLE, not a result set. The rows below</span></span>
+<span id="cb16-7"><a href="#cb16-7" tabindex="-1"></a><span class="co">#   are a SCHEMA SAMPLE only - they are NOT representative of</span></span>
+<span id="cb16-8"><a href="#cb16-8" tabindex="-1"></a><span class="co">#   the data, may omit other series, and MUST NOT be used for</span></span>
+<span id="cb16-9"><a href="#cb16-9" tabindex="-1"></a><span class="co">#   any analysis. NEVER compute averages, totals, min/max,</span></span>
+<span id="cb16-10"><a href="#cb16-10" tabindex="-1"></a><span class="co">#   counts, or any statistic from this sample.</span></span>
+<span id="cb16-11"><a href="#cb16-11" tabindex="-1"></a><span class="co">#   ALWAYS call sql_query(...) against the table named above</span></span>
+<span id="cb16-12"><a href="#cb16-12" tabindex="-1"></a><span class="co">#   for ANY aggregation, filter, statistic, or join.</span></span>
+<span id="cb16-13"><a href="#cb16-13" tabindex="-1"></a><span class="co"># ------------------------------------------------------------</span></span>
+<span id="cb16-14"><a href="#cb16-14" tabindex="-1"></a><span class="co"># time: ts_point_dt_start is UTC; ts_point_dt_start_cet is the same</span></span>
+<span id="cb16-15"><a href="#cb16-15" tabindex="-1"></a><span class="co">#   instant in Central European wall-clock time (CET/CEST, DST</span></span>
+<span id="cb16-16"><a href="#cb16-16" tabindex="-1"></a><span class="co">#   handled). Group by it for local days and hours; do not shift</span></span>
+<span id="cb16-17"><a href="#cb16-17" tabindex="-1"></a><span class="co">#   by a fixed INTERVAL.</span></span>
+<span id="cb16-18"><a href="#cb16-18" tabindex="-1"></a><span class="co"># </span><span class="al">WARNING</span><span class="co">: multiple series present in this table:</span></span>
+<span id="cb16-19"><a href="#cb16-19" tabindex="-1"></a><span class="co">#   ts_classification_sequence_position: 1, 2     (filter explicitly; do not assume one)</span></span>
+<span id="cb16-20"><a href="#cb16-20" tabindex="-1"></a><span class="co">#   ts_mrid: 1, 2, 3     (filter explicitly; do not assume one)</span></span>
+<span id="cb16-21"><a href="#cb16-21" tabindex="-1"></a><span class="co"># schema sample (5 of 288 rows; do not use for analysis):</span></span>
+<span id="cb16-22"><a href="#cb16-22" tabindex="-1"></a><span class="st">"ts_in_domain_name"</span>,<span class="st">"ts_out_domain_name"</span>,<span class="st">"type"</span>,<span class="st">"type_def"</span>,<span class="st">"market_agreement_type"</span>,<span class="st">"market_agreement_type_def"</span>,<span class="st">"ts_auction_type"</span>,<span class="st">"ts_auction_type_def"</span>,<span class="st">"ts_business_type"</span>,<span class="st">"ts_business_type_def"</span>,<span class="st">"ts_time_interval_start"</span>,<span class="st">"ts_time_interval_end"</span>,<span class="st">"ts_mrid"</span>,<span class="st">"ts_point_dt_start"</span>,<span class="st">"ts_point_dt_start_cet"</span>,<span class="st">"ts_point_price_amount"</span>,<span class="st">"ts_currency_unit_name"</span>,<span class="st">"ts_price_measure_unit_name"</span>,<span class="st">"ts_classification_sequence_position"</span></span>
+<span id="cb16-23"><a href="#cb16-23" tabindex="-1"></a><span class="st">"Austria"</span>,<span class="st">"Austria"</span>,<span class="st">"A44"</span>,<span class="st">"Price Document"</span>,<span class="st">"A01"</span>,<span class="st">"Daily contract"</span>,<span class="st">"A01"</span>,<span class="st">"Implicit"</span>,<span class="st">"A62"</span>,<span class="st">"Spot price"</span>,<span class="dv">2026-10-11</span> <span class="dv">22</span><span class="sc">:</span><span class="dv">00</span><span class="sc">:</span><span class="dv">00</span>,<span class="dv">2026-10-12</span> <span class="dv">22</span><span class="sc">:</span><span class="dv">00</span><span class="sc">:</span><span class="dv">00</span>,<span class="dv">1</span>,<span class="dv">2026-10-11</span> <span class="dv">22</span><span class="sc">:</span><span class="dv">00</span><span class="sc">:</span><span class="dv">00</span>,<span class="dv">2026-10-12</span> <span class="dv">00</span><span class="sc">:</span><span class="dv">00</span><span class="sc">:</span><span class="dv">00</span>,<span class="fl">195.36</span>,<span class="st">"EUR"</span>,<span class="st">"MWH"</span>,<span class="dv">2</span></span>
+<span id="cb16-24"><a href="#cb16-24" tabindex="-1"></a><span class="st">"Austria"</span>,<span class="st">"Austria"</span>,<span class="st">"A44"</span>,<span class="st">"Price Document"</span>,<span class="st">"A01"</span>,<span class="st">"Daily contract"</span>,<span class="st">"A01"</span>,<span class="st">"Implicit"</span>,<span class="st">"A62"</span>,<span class="st">"Spot price"</span>,<span class="dv">2026-10-11</span> <span class="dv">22</span><span class="sc">:</span><span class="dv">00</span><span class="sc">:</span><span class="dv">00</span>,<span class="dv">2026-10-12</span> <span class="dv">22</span><span class="sc">:</span><span class="dv">00</span><span class="sc">:</span><span class="dv">00</span>,<span class="dv">1</span>,<span class="dv">2026-10-11</span> <span class="dv">22</span><span class="sc">:</span><span class="dv">15</span><span class="sc">:</span><span class="dv">00</span>,<span class="dv">2026-10-12</span> <span class="dv">00</span><span class="sc">:</span><span class="dv">15</span><span class="sc">:</span><span class="dv">00</span>,<span class="fl">190.12</span>,<span class="st">"EUR"</span>,<span class="st">"MWH"</span>,<span class="dv">2</span></span>
+<span id="cb16-25"><a href="#cb16-25" tabindex="-1"></a><span class="st">"Austria"</span>,<span class="st">"Austria"</span>,<span class="st">"A44"</span>,<span class="st">"Price Document"</span>,<span class="st">"A01"</span>,<span class="st">"Daily contract"</span>,<span class="st">"A01"</span>,<span class="st">"Implicit"</span>,<span class="st">"A62"</span>,<span class="st">"Spot price"</span>,<span class="dv">2026-10-11</span> <span class="dv">22</span><span class="sc">:</span><span class="dv">00</span><span class="sc">:</span><span class="dv">00</span>,<span class="dv">2026-10-12</span> <span class="dv">22</span><span class="sc">:</span><span class="dv">00</span><span class="sc">:</span><span class="dv">00</span>,<span class="dv">1</span>,<span class="dv">2026-10-11</span> <span class="dv">22</span><span class="sc">:</span><span class="dv">30</span><span class="sc">:</span><span class="dv">00</span>,<span class="dv">2026-10-12</span> <span class="dv">00</span><span class="sc">:</span><span class="dv">30</span><span class="sc">:</span><span class="dv">00</span>,<span class="fl">178.49</span>,<span class="st">"EUR"</span>,<span class="st">"MWH"</span>,<span class="dv">2</span></span>
+<span id="cb16-26"><a href="#cb16-26" tabindex="-1"></a><span class="st">"Austria"</span>,<span class="st">"Austria"</span>,<span class="st">"A44"</span>,<span class="st">"Price Document"</span>,<span class="st">"A01"</span>,<span class="st">"Daily contract"</span>,<span class="st">"A01"</span>,<span class="st">"Implicit"</span>,<span class="st">"A62"</span>,<span class="st">"Spot price"</span>,<span class="dv">2026-10-11</span> <span class="dv">22</span><span class="sc">:</span><span class="dv">00</span><span class="sc">:</span><span class="dv">00</span>,<span class="dv">2026-10-12</span> <span class="dv">22</span><span class="sc">:</span><span class="dv">00</span><span class="sc">:</span><span class="dv">00</span>,<span class="dv">1</span>,<span class="dv">2026-10-11</span> <span class="dv">22</span><span class="sc">:</span><span class="dv">45</span><span class="sc">:</span><span class="dv">00</span>,<span class="dv">2026-10-12</span> <span class="dv">00</span><span class="sc">:</span><span class="dv">45</span><span class="sc">:</span><span class="dv">00</span>,<span class="fl">178.24</span>,<span class="st">"EUR"</span>,<span class="st">"MWH"</span>,<span class="dv">2</span></span>
+<span id="cb16-27"><a href="#cb16-27" tabindex="-1"></a><span class="st">"Austria"</span>,<span class="st">"Austria"</span>,<span class="st">"A44"</span>,<span class="st">"Price Document"</span>,<span class="st">"A01"</span>,<span class="st">"Daily contract"</span>,<span class="st">"A01"</span>,<span class="st">"Implicit"</span>,<span class="st">"A62"</span>,<span class="st">"Spot price"</span>,<span class="dv">2026-10-11</span> <span class="dv">22</span><span class="sc">:</span><span class="dv">00</span><span class="sc">:</span><span class="dv">00</span>,<span class="dv">2026-10-12</span> <span class="dv">22</span><span class="sc">:</span><span class="dv">00</span><span class="sc">:</span><span class="dv">00</span>,<span class="dv">1</span>,<span class="dv">2026-10-11</span> <span class="dv">23</span><span class="sc">:</span><span class="dv">00</span><span class="sc">:</span><span class="dv">00</span>,<span class="dv">2026-10-12</span> <span class="dv">01</span><span class="sc">:</span><span class="dv">00</span><span class="sc">:</span><span class="dv">00</span>,<span class="dv">190</span>,<span class="st">"EUR"</span>,<span class="st">"MWH"</span>,<span class="dv">2</span></span>
+<span id="cb16-28"><a href="#cb16-28" tabindex="-1"></a><span class="co"># suggested query: SELECT date_trunc('week', ts_point_dt_start_cet) AS wk, AVG(ts_point_price_amount) FROM energy_prices_2c603b GROUP BY 1 ORDER BY 1</span></span></code></pre></div>
+<p>Note that <code>ts_point_dt_start</code> is UTC (22:00 UTC is midnight in Vienna in summer), while <code>ts_point_dt_start_cet</code> holds the same instant in Central European wall-clock time, with daylight saving applied. The server computes it in R because the sandboxed DuckDB cannot load its time-zone extension, and a fixed <code>+ INTERVAL 2 HOUR</code> shift is wrong on changeover days. The sample rows show only sequence 2, so the model should filter first, e.g. <code>WHERE ts_classification_sequence_position = 1 AND ts_mrid = 2</code>, then group by <code>ts_point_dt_start_cet</code>.</p>
+<p>The cache lives for the lifetime of one client session (its own MCP server process). Identical queries within a session reuse the same table — no second API hit.</p>
 <p>The database is sandboxed: SQL cannot read or write files, reach the network, install extensions, or change settings, and its memory is capped at 1 GB (override with <code>-e ENTSOEAPI_MCP_DB_MEMORY=2GB</code>).</p>
-<p><strong>Example workflow</strong> Claude would run for <em>“Weekly average German load for January 2024”</em>:</p>
+<p><strong>Example workflow</strong> the model would run for <em>“Weekly average German load for January 2024”</em>:</p>
 <ol style="list-style-type: decimal">
 <li>
 <code>area_eic(query = "Germany")</code> — resolve EIC code</li>
@@ -690,6 +870,50 @@
 </div>
 </div>
 <div class="section level2">
+<h2 id="exporting-to-csv-or-parquet">Exporting to CSV or Parquet<a class="anchor" aria-label="anchor" href="#exporting-to-csv-or-parquet"></a>
+</h2>
+<p>When you want the data itself rather than an answer, ask for a file: <em>“Save the 2025 day-ahead prices of DE-LU as a Parquet file.”</em> The model calls <code>export_table</code>, which writes the cached table (or the result of a query on it) to a file and returns only its name, row and column counts and size, so even a year of 15-minute data never passes through the context window. CSV opens in any spreadsheet; Parquet is smaller and keeps the column types, for Python, R, DuckDB or Power BI.</p>
+<p>The server writes to <code>/home/mcp/export</code> inside the container. Mount a folder of your computer there by adding a <code>-v</code> option to the <code>docker run</code> part of your client configuration (Step 3):</p>
+<table class="table">
+<colgroup>
+<col width="50%">
+<col width="50%">
+</colgroup>
+<thead><tr>
+<th>Setup</th>
+<th>Add to <code>docker run</code>
+</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>Docker Desktop on macOS</td>
+<td><code>-v ~/entsoe-exports:/home/mcp/export</code></td>
+</tr>
+<tr>
+<td>Docker Desktop on Windows</td>
+<td>
+<code>-v C:\Users\&lt;you&gt;\entsoe-exports:/home/mcp/export</code> (in JSON: <code>"-v", "C:\\Users\\&lt;you&gt;\\entsoe-exports:/home/mcp/export"</code>)</td>
+</tr>
+<tr>
+<td>Docker Engine on Linux</td>
+<td>the <code>-v</code> as on macOS, plus <code>--user "$(id -u):$(id -g)"</code> so the server may write to your folder</td>
+</tr>
+<tr>
+<td>Podman (rootless)</td>
+<td>
+<code>-v ~/entsoe-exports:/home/mcp/export:Z</code> plus <code>--userns=keep-id:uid=999,gid=999</code>
+</td>
+</tr>
+<tr>
+<td>Native R (any system)</td>
+<td>no mount; set <code>ENTSOEAPI_MCP_EXPORT_DIR</code> to a folder, e.g. <code>C:/Users/&lt;you&gt;/entsoe-exports</code>
+</td>
+</tr>
+</tbody>
+</table>
+<p>On SELinux systems (Fedora, RHEL) end the <code>-v</code> option with <code>:Z</code> for Docker too, so the container may write to the folder. <code>~</code> and <code>$(id -u)</code> are expanded only by a shell, as in the <code>sh -c</code> entry of Step 3; where the client runs <code>docker</code> directly, write the full path (e.g. <code>/home/&lt;you&gt;/entsoe-exports</code>). <code>/home/mcp/export</code> is a path inside the container, which is Linux on every system, so it stays the same on Windows. Create the folder first. Without a mount the tool says that export is not set up, so nothing is written where you cannot reach it. Export never weakens the sandbox of <code>sql_query</code>: the files are written by a separate DuckDB connection that may write to the export folder only. In the shared-container setup, run <code>docker stop entsoeapi.mcp</code> after changing the options, so the next session recreates the container with them.</p>
+</div>
+<div class="section level2">
 <h2 id="tips-for-good-results">Tips for good results<a class="anchor" aria-label="anchor" href="#tips-for-good-results"></a>
 </h2>
 <ul>
@@ -700,21 +924,21 @@
 <li>
 <strong>For generation time-series</strong>, omit <code>gen_type</code> to get all production types, or filter with codes like <code>B16</code> (Solar) or <code>B18</code> (Wind offshore).</li>
 <li>
-<strong>Never accept synthetic values.</strong> Every data-fetching tool explicitly instructs the LLM not to generate synthetic data when a live ENTSO-E tool is available. If Claude produces values without calling a tool, ask it to retry using the appropriate tool.</li>
+<strong>Never accept synthetic values.</strong> Every data-fetching tool explicitly instructs the LLM not to generate synthetic data when a live ENTSO-E tool is available. If the model produces values without calling a tool, ask it to retry using the appropriate tool.</li>
 </ul>
 <p>The server also sends these rules to the client as its MCP <code>instructions</code> when a session starts, so the model sees the workflow (EIC first, fetch once, aggregate with <code>sql_query</code>) before its first tool call.</p>
 </div>
 <div class="section level2">
 <h2 id="agent-skill">Agent skill<a class="anchor" aria-label="anchor" href="#agent-skill"></a>
 </h2>
-<p><a href="inst/skills/entsoe-market-data/SKILL.html"><code>inst/skills/entsoe-market-data/SKILL.md</code></a> is an <a href="https://agentskills.io" class="external-link">Agent Skill</a> that teaches an agent when and how to use this server: picking the right EIC per dataset, reading the cache envelope, writing the <code>sql_query</code> step, and the common pitfalls (several series in one table, UTC versus local timestamps). It needs the MCP server above to be connected. To use it with Claude Code, copy the folder into <code>~/.claude/skills/</code> (or a project’s <code>.claude/skills/</code>); in Claude Desktop, upload it as a zip under <strong>Settings → Customize → Skills</strong>. In an R installation it is at <code>system.file("skills", "entsoe-market-data", package = "entsoeapi.mcp")</code>.</p>
+<p><a href="inst/skills/entsoe-market-data/SKILL.html"><code>inst/skills/entsoe-market-data/SKILL.md</code></a> is an <a href="https://agentskills.io" class="external-link">Agent Skill</a> that teaches an agent when and how to use this server: picking the right EIC per dataset, reading the cache envelope, writing the <code>sql_query</code> step, and the common pitfalls (several series in one table, UTC versus local timestamps). It needs the MCP server above to be connected, and a client that supports Agent Skills. Most load a skill from a skills folder: for example, Claude Code from <code>~/.claude/skills/</code> (or a project’s <code>.claude/skills/</code>) and Codex from <code>~/.codex/skills/</code>; in Claude Desktop, upload it as a zip under <strong>Settings → Customize → Skills</strong>. In an R installation it is at <code>system.file("skills", "entsoe-market-data", package = "entsoeapi.mcp")</code>.</p>
 </div>
 <div class="section level2">
 <h2 id="data-notes">Data notes<a class="anchor" aria-label="anchor" href="#data-notes"></a>
 </h2>
 <ul>
 <li>
-<strong>Timezone</strong>: All dates are interpreted as CET (Central European Time; UTC+1 / UTC+2 in summer) regardless of your local timezone. Cached tables keep point timestamps in UTC (<code>ts_point_dt_start</code>) and add a Central European wall-clock copy (<code>ts_point_dt_start_cet</code>) for grouping by local day or hour.</li>
+<strong>Timezone</strong>: All dates are interpreted in Central European time (<code>Europe/Brussels</code>: CET, UTC+1, in winter and CEST, UTC+2, in summer) regardless of your local time zone. Cached tables keep point timestamps in UTC (<code>ts_point_dt_start</code>) and add a Central European wall-clock copy (<code>ts_point_dt_start_cet</code>) for grouping by local day or hour.</li>
 <li>
 <strong>Resolution</strong>: Load and generation data is typically at 15-minute or 1-hour intervals</li>
 <li>
@@ -730,37 +954,37 @@
 <h2 id="alternative-native-r-no-docker">Alternative: native R (no Docker)<a class="anchor" aria-label="anchor" href="#alternative-native-r-no-docker"></a>
 </h2>
 <p>If you already have R ≥ 4.2.0 installed:</p>
-<div class="sourceCode" id="cb13"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb13-1"><a href="#cb13-1" tabindex="-1"></a><span class="co"># Install dependencies</span></span>
-<span id="cb13-2"><a href="#cb13-2" tabindex="-1"></a><span class="ex">Rscript</span> <span class="at">-e</span> <span class="st">"install.packages('pak'); pak::pkg_install(c('krose/entsoeapi', 'posit-dev/mcptools', 'ellmer', 'lubridate', 'jsonlite'))"</span></span>
-<span id="cb13-3"><a href="#cb13-3" tabindex="-1"></a></span>
-<span id="cb13-4"><a href="#cb13-4" tabindex="-1"></a><span class="co"># Install this package</span></span>
-<span id="cb13-5"><a href="#cb13-5" tabindex="-1"></a><span class="ex">R</span> CMD INSTALL /path/to/entsoeapi.mcp</span></code></pre></div>
+<div class="sourceCode" id="cb17"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb17-1"><a href="#cb17-1" tabindex="-1"></a><span class="co"># Install dependencies</span></span>
+<span id="cb17-2"><a href="#cb17-2" tabindex="-1"></a><span class="ex">Rscript</span> <span class="at">-e</span> <span class="st">"install.packages('pak'); pak::pkg_install(c('krose/entsoeapi', 'posit-dev/mcptools', 'ellmer', 'lubridate', 'jsonlite'))"</span></span>
+<span id="cb17-3"><a href="#cb17-3" tabindex="-1"></a></span>
+<span id="cb17-4"><a href="#cb17-4" tabindex="-1"></a><span class="co"># Install this package</span></span>
+<span id="cb17-5"><a href="#cb17-5" tabindex="-1"></a><span class="ex">R</span> CMD INSTALL /path/to/entsoeapi.mcp</span></code></pre></div>
 <p>Then in <code>claude_desktop_config.json</code>:</p>
-<div class="sourceCode" id="cb14"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb14-1"><a href="#cb14-1" tabindex="-1"></a><span class="fu">{</span></span>
-<span id="cb14-2"><a href="#cb14-2" tabindex="-1"></a>  <span class="dt">"mcpServers"</span><span class="fu">:</span> <span class="fu">{</span></span>
-<span id="cb14-3"><a href="#cb14-3" tabindex="-1"></a>    <span class="dt">"entsoe"</span><span class="fu">:</span> <span class="fu">{</span></span>
-<span id="cb14-4"><a href="#cb14-4" tabindex="-1"></a>      <span class="dt">"command"</span><span class="fu">:</span> <span class="st">"Rscript"</span><span class="fu">,</span></span>
-<span id="cb14-5"><a href="#cb14-5" tabindex="-1"></a>      <span class="dt">"args"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"-e"</span><span class="ot">,</span> <span class="st">"entsoeapi.mcp::run()"</span><span class="ot">]</span><span class="fu">,</span></span>
-<span id="cb14-6"><a href="#cb14-6" tabindex="-1"></a>      <span class="dt">"env"</span><span class="fu">:</span> <span class="fu">{</span></span>
-<span id="cb14-7"><a href="#cb14-7" tabindex="-1"></a>        <span class="dt">"ENTSOE_PAT"</span><span class="fu">:</span> <span class="st">"your-entsoe-api-token-here"</span></span>
-<span id="cb14-8"><a href="#cb14-8" tabindex="-1"></a>      <span class="fu">}</span></span>
-<span id="cb14-9"><a href="#cb14-9" tabindex="-1"></a>    <span class="fu">}</span></span>
-<span id="cb14-10"><a href="#cb14-10" tabindex="-1"></a>  <span class="fu">}</span></span>
-<span id="cb14-11"><a href="#cb14-11" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb18"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb18-1"><a href="#cb18-1" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb18-2"><a href="#cb18-2" tabindex="-1"></a>  <span class="dt">"mcpServers"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb18-3"><a href="#cb18-3" tabindex="-1"></a>    <span class="dt">"entsoe"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb18-4"><a href="#cb18-4" tabindex="-1"></a>      <span class="dt">"command"</span><span class="fu">:</span> <span class="st">"Rscript"</span><span class="fu">,</span></span>
+<span id="cb18-5"><a href="#cb18-5" tabindex="-1"></a>      <span class="dt">"args"</span><span class="fu">:</span> <span class="ot">[</span><span class="st">"-e"</span><span class="ot">,</span> <span class="st">"entsoeapi.mcp::run()"</span><span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb18-6"><a href="#cb18-6" tabindex="-1"></a>      <span class="dt">"env"</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb18-7"><a href="#cb18-7" tabindex="-1"></a>        <span class="dt">"ENTSOE_PAT"</span><span class="fu">:</span> <span class="st">"your-entsoe-api-token-here"</span></span>
+<span id="cb18-8"><a href="#cb18-8" tabindex="-1"></a>      <span class="fu">}</span></span>
+<span id="cb18-9"><a href="#cb18-9" tabindex="-1"></a>    <span class="fu">}</span></span>
+<span id="cb18-10"><a href="#cb18-10" tabindex="-1"></a>  <span class="fu">}</span></span>
+<span id="cb18-11"><a href="#cb18-11" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
 <hr>
 </div>
 <div class="section level2">
 <h2 id="building-from-source">Building from source<a class="anchor" aria-label="anchor" href="#building-from-source"></a>
 </h2>
-<div class="sourceCode" id="cb15"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb15-1"><a href="#cb15-1" tabindex="-1"></a><span class="fu">git</span> clone https://github.com/sbudai/entsoeapi.mcp.git</span>
-<span id="cb15-2"><a href="#cb15-2" tabindex="-1"></a><span class="bu">cd</span> entsoeapi.mcp</span>
-<span id="cb15-3"><a href="#cb15-3" tabindex="-1"></a></span>
-<span id="cb15-4"><a href="#cb15-4" tabindex="-1"></a><span class="co"># Build the Docker image</span></span>
-<span id="cb15-5"><a href="#cb15-5" tabindex="-1"></a><span class="ex">docker</span> build <span class="at">-t</span> sbudai/entsoeapi.mcp:latest .</span>
-<span id="cb15-6"><a href="#cb15-6" tabindex="-1"></a></span>
-<span id="cb15-7"><a href="#cb15-7" tabindex="-1"></a><span class="co"># Verify the server starts and responds to MCP initialize</span></span>
-<span id="cb15-8"><a href="#cb15-8" tabindex="-1"></a><span class="bu">echo</span> <span class="st">'{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"test","version":"0"}}}'</span> <span class="dt">\</span></span>
-<span id="cb15-9"><a href="#cb15-9" tabindex="-1"></a>  <span class="kw">|</span> <span class="ex">docker</span> run <span class="at">--rm</span> <span class="at">-i</span> <span class="at">-e</span> ENTSOE_PAT=test sbudai/entsoeapi.mcp:latest</span></code></pre></div>
+<div class="sourceCode" id="cb19"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb19-1"><a href="#cb19-1" tabindex="-1"></a><span class="fu">git</span> clone https://github.com/sbudai/entsoeapi.mcp.git</span>
+<span id="cb19-2"><a href="#cb19-2" tabindex="-1"></a><span class="bu">cd</span> entsoeapi.mcp</span>
+<span id="cb19-3"><a href="#cb19-3" tabindex="-1"></a></span>
+<span id="cb19-4"><a href="#cb19-4" tabindex="-1"></a><span class="co"># Build the Docker image</span></span>
+<span id="cb19-5"><a href="#cb19-5" tabindex="-1"></a><span class="ex">docker</span> build <span class="at">-t</span> sbudai/entsoeapi.mcp:latest .</span>
+<span id="cb19-6"><a href="#cb19-6" tabindex="-1"></a></span>
+<span id="cb19-7"><a href="#cb19-7" tabindex="-1"></a><span class="co"># Verify the server starts and responds to MCP initialize</span></span>
+<span id="cb19-8"><a href="#cb19-8" tabindex="-1"></a><span class="bu">echo</span> <span class="st">'{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"0"}}}'</span> <span class="dt">\</span></span>
+<span id="cb19-9"><a href="#cb19-9" tabindex="-1"></a>  <span class="kw">|</span> <span class="ex">docker</span> run <span class="at">--rm</span> <span class="at">-i</span> <span class="at">-e</span> ENTSOE_PAT=test sbudai/entsoeapi.mcp:latest</span></code></pre></div>
 <p>The image is built in two stages: <a href="https://rocker-project.org" class="external-link"><code>rocker/r-ver</code></a> installs the pre-built Linux binaries from <a href="https://packagemanager.posit.co" class="external-link">Posit Public Package Manager</a>, then R and the packages are copied onto a plain <code>ubuntu:noble</code> together with only the shared libraries they link against (~230 MB instead of ~1.8 GB). It runs as a non-root <code>mcp</code> user. Override the R version with <code>--build-arg R_VERSION=4.6.1</code>.</p>
 <hr>
 </div>
@@ -769,7 +993,7 @@
 </h2>
 <p>The package ships with <strong>131 unit tests</strong> that exercise every tool wrapper, every dispatch branch, and every utility — yielding <strong>99% line coverage</strong> across <code>R/run.R</code>, <code>R/tools.R</code>, and <code>R/utils.R</code>.</p>
 <p>Run the suite locally:</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Plain run (fast)</span></span>
 <span><span class="fu">pkgload</span><span class="fu">::</span><span class="fu"><a href="https://pkgload.r-lib.org/reference/load_all.html" class="external-link">load_all</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="fu">testthat</span><span class="fu">::</span><span class="fu"><a href="https://testthat.r-lib.org/reference/test_dir.html" class="external-link">test_dir</a></span><span class="op">(</span><span class="st">"tests/testthat"</span><span class="op">)</span></span>
@@ -782,38 +1006,38 @@
 <div class="section level2">
 <h2 id="repository-structure">Repository structure<a class="anchor" aria-label="anchor" href="#repository-structure"></a>
 </h2>
-<div class="sourceCode" id="cb17"><pre class="sourceCode R"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" tabindex="-1"></a>entsoeapi.mcp<span class="sc">/</span></span>
-<span id="cb17-2"><a href="#cb17-2" tabindex="-1"></a>├── Dockerfile            <span class="co"># Self-contained runtime image</span></span>
-<span id="cb17-3"><a href="#cb17-3" tabindex="-1"></a>├── DESCRIPTION           <span class="co"># Package metadata and dependencies</span></span>
-<span id="cb17-4"><a href="#cb17-4" tabindex="-1"></a>├── NAMESPACE             <span class="co"># Exported functions (generated by roxygen2)</span></span>
-<span id="cb17-5"><a href="#cb17-5" tabindex="-1"></a>├── LICENSE               <span class="co"># MIT</span></span>
-<span id="cb17-6"><a href="#cb17-6" tabindex="-1"></a>├── NEWS.md               <span class="co"># What has changed in each version</span></span>
-<span id="cb17-7"><a href="#cb17-7" tabindex="-1"></a>├── README.md             <span class="co"># GitHub standard version of README.Rmd</span></span>
-<span id="cb17-8"><a href="#cb17-8" tabindex="-1"></a>├── README.Rmd            <span class="co"># Comprehensive introduction of the project</span></span>
-<span id="cb17-9"><a href="#cb17-9" tabindex="-1"></a>├── RELEASE_CHECKLIST     <span class="co"># What to check during launching a new version</span></span>
-<span id="cb17-10"><a href="#cb17-10" tabindex="-1"></a>├── R<span class="sc">/</span></span>
-<span id="cb17-11"><a href="#cb17-11" tabindex="-1"></a><span class="er">|</span>   ├── run.R             <span class="co"># Entry point: run() → mcp_server(tools = all_tools()), server instructions</span></span>
-<span id="cb17-12"><a href="#cb17-12" tabindex="-1"></a><span class="sc">|</span>   ├── tools.R           <span class="co"># All 30 ellmer::tool() definitions</span></span>
-<span id="cb17-13"><a href="#cb17-13" tabindex="-1"></a><span class="sc">|</span>   ├── utils.R           <span class="co"># parse_date(), slim_ts(), safe_to_csv(), safe_to_cache()</span></span>
-<span id="cb17-14"><a href="#cb17-14" tabindex="-1"></a><span class="sc">|</span>   └── db.R              <span class="co"># In-memory DuckDB singleton + sql_query / list / describe helpers</span></span>
-<span id="cb17-15"><a href="#cb17-15" tabindex="-1"></a>├── tests</span>
-<span id="cb17-16"><a href="#cb17-16" tabindex="-1"></a><span class="sc">|</span>   ├── testthat.R        <span class="co"># Test framework helper</span></span>
-<span id="cb17-17"><a href="#cb17-17" tabindex="-1"></a><span class="sc">|</span>   └── testthat</span>
-<span id="cb17-18"><a href="#cb17-18" tabindex="-1"></a><span class="sc">|</span>       ├── test<span class="sc">-</span>run.R    <span class="co"># Unit tests of run.R (16 tests)</span></span>
-<span id="cb17-19"><a href="#cb17-19" tabindex="-1"></a><span class="sc">|</span>       ├── test<span class="sc">-</span>tools.R  <span class="co"># Unit tests of tools.R (60 tests)</span></span>
-<span id="cb17-20"><a href="#cb17-20" tabindex="-1"></a><span class="sc">|</span>       ├── test<span class="sc">-</span>utils.R  <span class="co"># Unit tests of utils.R (20 tests)</span></span>
-<span id="cb17-21"><a href="#cb17-21" tabindex="-1"></a><span class="sc">|</span>       └── test<span class="sc">-</span>db.R     <span class="co"># Unit tests of db.R (35 tests)</span></span>
-<span id="cb17-22"><a href="#cb17-22" tabindex="-1"></a>├── inst</span>
-<span id="cb17-23"><a href="#cb17-23" tabindex="-1"></a><span class="sc">|</span>   └── skills</span>
-<span id="cb17-24"><a href="#cb17-24" tabindex="-1"></a><span class="sc">|</span>       └── entsoe<span class="sc">-</span>market<span class="sc">-</span>data</span>
-<span id="cb17-25"><a href="#cb17-25" tabindex="-1"></a><span class="sc">|</span>           └── SKILL.md  <span class="co"># Agent Skill: how an agent should use this server</span></span>
-<span id="cb17-26"><a href="#cb17-26" tabindex="-1"></a>├── man</span>
-<span id="cb17-27"><a href="#cb17-27" tabindex="-1"></a><span class="sc">|</span>   └── run.Rd            <span class="co"># Documentation of functions in R/run.R</span></span>
-<span id="cb17-28"><a href="#cb17-28" tabindex="-1"></a>└── .github<span class="sc">/</span></span>
-<span id="cb17-29"><a href="#cb17-29" tabindex="-1"></a>    ├── pull_request_template.md</span>
-<span id="cb17-30"><a href="#cb17-30" tabindex="-1"></a>    └── ISSUE_TEMPLATE</span>
-<span id="cb17-31"><a href="#cb17-31" tabindex="-1"></a>       ├── bug_report.md</span>
-<span id="cb17-32"><a href="#cb17-32" tabindex="-1"></a>       └── feature_request.md</span></code></pre></div>
+<div class="sourceCode" id="cb21"><pre class="sourceCode R"><code class="sourceCode r"><span id="cb21-1"><a href="#cb21-1" tabindex="-1"></a>entsoeapi.mcp<span class="sc">/</span></span>
+<span id="cb21-2"><a href="#cb21-2" tabindex="-1"></a>├── Dockerfile            <span class="co"># Self-contained runtime image</span></span>
+<span id="cb21-3"><a href="#cb21-3" tabindex="-1"></a>├── DESCRIPTION           <span class="co"># Package metadata and dependencies</span></span>
+<span id="cb21-4"><a href="#cb21-4" tabindex="-1"></a>├── NAMESPACE             <span class="co"># Exported functions (generated by roxygen2)</span></span>
+<span id="cb21-5"><a href="#cb21-5" tabindex="-1"></a>├── LICENSE               <span class="co"># MIT</span></span>
+<span id="cb21-6"><a href="#cb21-6" tabindex="-1"></a>├── NEWS.md               <span class="co"># What has changed in each version</span></span>
+<span id="cb21-7"><a href="#cb21-7" tabindex="-1"></a>├── README.md             <span class="co"># GitHub standard version of README.Rmd</span></span>
+<span id="cb21-8"><a href="#cb21-8" tabindex="-1"></a>├── README.Rmd            <span class="co"># Comprehensive introduction of the project</span></span>
+<span id="cb21-9"><a href="#cb21-9" tabindex="-1"></a>├── RELEASE_CHECKLIST     <span class="co"># What to check during launching a new version</span></span>
+<span id="cb21-10"><a href="#cb21-10" tabindex="-1"></a>├── R<span class="sc">/</span></span>
+<span id="cb21-11"><a href="#cb21-11" tabindex="-1"></a><span class="er">|</span>   ├── run.R             <span class="co"># Entry point: run() → mcp_server(tools = all_tools()), server instructions</span></span>
+<span id="cb21-12"><a href="#cb21-12" tabindex="-1"></a><span class="sc">|</span>   ├── tools.R           <span class="co"># All 32 ellmer::tool() definitions</span></span>
+<span id="cb21-13"><a href="#cb21-13" tabindex="-1"></a><span class="sc">|</span>   ├── utils.R           <span class="co"># parse_date(), slim_ts(), safe_to_csv(), safe_to_cache()</span></span>
+<span id="cb21-14"><a href="#cb21-14" tabindex="-1"></a><span class="sc">|</span>   └── db.R              <span class="co"># In-memory DuckDB singleton + sql_query / list / describe / export helpers</span></span>
+<span id="cb21-15"><a href="#cb21-15" tabindex="-1"></a>├── tests</span>
+<span id="cb21-16"><a href="#cb21-16" tabindex="-1"></a><span class="sc">|</span>   ├── testthat.R        <span class="co"># Test framework helper</span></span>
+<span id="cb21-17"><a href="#cb21-17" tabindex="-1"></a><span class="sc">|</span>   └── testthat</span>
+<span id="cb21-18"><a href="#cb21-18" tabindex="-1"></a><span class="sc">|</span>       ├── test<span class="sc">-</span>run.R    <span class="co"># Unit tests of run.R (16 tests)</span></span>
+<span id="cb21-19"><a href="#cb21-19" tabindex="-1"></a><span class="sc">|</span>       ├── test<span class="sc">-</span>tools.R  <span class="co"># Unit tests of tools.R (68 tests)</span></span>
+<span id="cb21-20"><a href="#cb21-20" tabindex="-1"></a><span class="sc">|</span>       ├── test<span class="sc">-</span>utils.R  <span class="co"># Unit tests of utils.R (21 tests)</span></span>
+<span id="cb21-21"><a href="#cb21-21" tabindex="-1"></a><span class="sc">|</span>       └── test<span class="sc">-</span>db.R     <span class="co"># Unit tests of db.R (43 tests)</span></span>
+<span id="cb21-22"><a href="#cb21-22" tabindex="-1"></a>├── inst</span>
+<span id="cb21-23"><a href="#cb21-23" tabindex="-1"></a><span class="sc">|</span>   └── skills</span>
+<span id="cb21-24"><a href="#cb21-24" tabindex="-1"></a><span class="sc">|</span>       └── entsoe<span class="sc">-</span>market<span class="sc">-</span>data</span>
+<span id="cb21-25"><a href="#cb21-25" tabindex="-1"></a><span class="sc">|</span>           └── SKILL.md  <span class="co"># Agent Skill: how an agent should use this server</span></span>
+<span id="cb21-26"><a href="#cb21-26" tabindex="-1"></a>├── man</span>
+<span id="cb21-27"><a href="#cb21-27" tabindex="-1"></a><span class="sc">|</span>   └── run.Rd            <span class="co"># Documentation of functions in R/run.R</span></span>
+<span id="cb21-28"><a href="#cb21-28" tabindex="-1"></a>└── .github<span class="sc">/</span></span>
+<span id="cb21-29"><a href="#cb21-29" tabindex="-1"></a>    ├── pull_request_template.md</span>
+<span id="cb21-30"><a href="#cb21-30" tabindex="-1"></a>    └── ISSUE_TEMPLATE</span>
+<span id="cb21-31"><a href="#cb21-31" tabindex="-1"></a>       ├── bug_report.md</span>
+<span id="cb21-32"><a href="#cb21-32" tabindex="-1"></a>       └── feature_request.md</span></code></pre></div>
 <div class="section level3">
 <h3 id="token-budget-design">Token budget design<a class="anchor" aria-label="anchor" href="#token-budget-design"></a>
 </h3>

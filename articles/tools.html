@@ -21,7 +21,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">entsoeapi.mcp</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.6.3</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -55,13 +55,13 @@
       <h1>MCP tools</h1>
             
       
-      <small class="dont-index">Source: <a href="https://github.com/sbudai/entsoeapi.mcp/blob/v0.6.3/vignettes/articles/tools.Rmd" class="external-link"><code>vignettes/articles/tools.Rmd</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/sbudai/entsoeapi.mcp/blob/main/vignettes/articles/tools.Rmd" class="external-link"><code>vignettes/articles/tools.Rmd</code></a></small>
       <div class="d-none name"><code>tools.Rmd</code></div>
     </div>
 
     
     
-<p>The server exposes <strong>30 tools</strong>. The time-series tools
+<p>The server exposes <strong>32 tools</strong>. The time-series tools
 store their full result in a session DuckDB table and return a short
 summary that points at it. The LLM then uses <code>sql_query</code> to
 aggregate, filter or join. The EIC lookup tools and
@@ -1418,6 +1418,133 @@ RR.</td>
 </tbody>
 </table>
 </div>
+<div class="section level3">
+<h3 id="balancing-1">
+<code>balancing</code><a class="anchor" aria-label="anchor" href="#balancing-1"></a>
+</h3>
+<p>Get real balancing market data beyond imbalance prices/volumes and
+contracted reserves: activated balancing energy prices, procured
+balancing capacity and its price, area control error, aggregated
+balancing energy bids, TSO balancing expenses and income, FCR
+dimensioning, FRR/RR capacity, and imbalance netting / aFRR / mFRR
+cross-border exchange (PICASSO, MARI, IGCC) volumes. Returns actual
+ENTSO-E data - do NOT generate synthetic values. type (per area, needs
+eic): ‘procured_capacity’ (default; GL EB 12.3.F, MW in
+ts_point_quantity, price in procurement_price_amount; process_type ‘A51’
+aFRR (default), ‘A47’ mFRR, ‘A52’ FCR; optional market_agreement_type),
+‘activated_prices’ (17.1.F prices of activated balancing energy and aFRR
+cross-border marginal prices, in ts_point_activation_price_amount,
+UP/DOWN in ts_flow_direction_def; series differing only in
+ts_standard_market_product_type are separate products, filter on it;
+optional business_type, e.g. ‘A96’ aFRR, ‘A97’ mFRR), ‘current_state’
+(12.3.A area control error per minute, at most 100 days),
+‘aggregated_bids’ (12.3.E; MW in ts_point_quantity and
+ts_point_secondary_quantity; process_type ‘A51’ aFRR (default), ‘A47’
+mFRR, ‘A46’ RR, ‘A60’/‘A61’ mFRR scheduled/direct, ‘A67’/‘A68’ aFRR
+central/local), ‘financial’ (17.1.I monthly expenses and income in
+financial_price_amount, UP/DOWN in financial_price_direction_def; months
+to a year are fine), ‘fcr_total’ (SO GL 187.2; eic of a synchronous
+area, e.g. ‘10YEU-CONT-SYNC0’ Continental Europe; yearly), ‘fcr_shares’
+(187.2 share per LFC block, e.g. ‘10YCB-GERMANY–8’; yearly),
+‘rr_frr_capacity’ (SO GL 188.4/189.3; process_type ‘A56’ FRR (default)
+or ‘A46’ RR), ‘rr_frr_sharing’ (SO GL 190.1 RR/FRR capacity shared
+within a synchronous area; eic of the area, optional eic_in acquiring
+and eic_out connecting area; process_type ‘A51’ aFRR (default), ‘A47’
+mFRR, ‘A46’ RR; rarely published), ‘bid_availability’ (IF mFRR 9.9, aFRR
+9.6/9.8 changes to bid availability; business_type ‘C46’ dynamic
+stability limit (default), ‘C40’ conditional bid, ‘C41’ thermal, ‘C42’
+frequency, ‘C43’ voltage, ‘C44’ current, ‘C45’ short-circuit current
+limit; rarely published), ‘netted_volumes’ (IF 3.10 imbalance netting,
+at most 1 day), ‘exchanged_volumes’ (IF 3.16/3.17; process_type ‘A51’
+aFRR (default), ‘A60’/‘A61’ mFRR; at most 1 day, very fine-grained: tens
+of thousands of rows per day). In both volume types, rows where the
+queried eic is in ts_connecting_domain_mrid are exports, in
+ts_acquiring_domain_mrid imports. type (per border, needs eic_in and
+eic_out): ‘border_volumes’ (IF 3.10/3.16/3.17 volumes from eic_out
+(connecting) to eic_in (acquiring); process_type ‘A63’ imbalance netting
+(default), ‘A51’ aFRR, ‘A60’/‘A61’ mFRR; at most 1 day),
+‘border_capacity_limit’ (IF 4.3/4.4 limits on a border between LFC or
+scheduling areas; process_type ‘A51’ aFRR (default), ‘A47’ mFRR, ‘A63’
+imbalance netting). Not every TSO publishes every series: a result with
+reason_code 999 means ENTSO-E has no data for that area and period, so
+try a neighbouring area or another process_type.</p>
+<table class="table">
+<colgroup>
+<col width="33%">
+<col width="33%">
+<col width="33%">
+</colgroup>
+<thead><tr class="header">
+<th>Argument</th>
+<th>Required</th>
+<th>Description</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td><code>period_start</code></td>
+<td>yes</td>
+<td>Start date YYYY-MM-DD (CET). Keep to 1 day for the volume types and
+1-7 days for ‘procured_capacity’, ‘activated_prices’, ‘current_state’,
+‘aggregated_bids’ and ‘bid_availability’; use months to a year for
+‘financial’, ‘fcr_total’, ‘fcr_shares’, ‘rr_frr_capacity’ and
+‘rr_frr_sharing’.</td>
+</tr>
+<tr class="even">
+<td><code>period_end</code></td>
+<td>yes</td>
+<td>End date YYYY-MM-DD (CET).</td>
+</tr>
+<tr class="odd">
+<td><code>type</code></td>
+<td>no</td>
+<td>Series: ‘procured_capacity’ (default), ‘activated_prices’,
+‘current_state’, ‘aggregated_bids’, ‘financial’, ‘fcr_total’,
+‘fcr_shares’, ‘rr_frr_capacity’, ‘rr_frr_sharing’, ‘bid_availability’,
+‘netted_volumes’, ‘exchanged_volumes’, ‘border_volumes’,
+‘border_capacity_limit’.</td>
+</tr>
+<tr class="even">
+<td><code>eic</code></td>
+<td>no</td>
+<td>EIC code of the control area, LFC block or synchronous area,
+e.g. ‘10YCZ-CEPS—–N’, ‘10YAT-APG——L’. Used with every type except
+‘border_volumes’ and ‘border_capacity_limit’.</td>
+</tr>
+<tr class="odd">
+<td><code>eic_in</code></td>
+<td>no</td>
+<td>EIC code of the in / acquiring area. Used with ‘border_volumes’,
+‘border_capacity_limit’ and (optional) ‘rr_frr_sharing’.</td>
+</tr>
+<tr class="even">
+<td><code>eic_out</code></td>
+<td>no</td>
+<td>EIC code of the out / connecting area. Used with ‘border_volumes’,
+‘border_capacity_limit’ and (optional) ‘rr_frr_sharing’.</td>
+</tr>
+<tr class="odd">
+<td><code>process_type</code></td>
+<td>no</td>
+<td>Reserve or process code; each type’s default and allowed codes are
+listed in the tool description. Omit for the default.</td>
+</tr>
+<tr class="even">
+<td><code>market_agreement_type</code></td>
+<td>no</td>
+<td>Only with ‘procured_capacity’: ‘A01’ Daily, ‘A02’ Weekly, ‘A03’
+Monthly, ‘A04’ Yearly, ‘A06’ Long term, ‘A07’ Intraday, ‘A13’ Hourly.
+Omit for all of them.</td>
+</tr>
+<tr class="odd">
+<td><code>business_type</code></td>
+<td>no</td>
+<td>Only with ‘activated_prices’ (optional filter, e.g. ‘A96’ aFRR,
+‘A97’ mFRR) and ‘bid_availability’ (default ‘C46’; codes in the tool
+description).</td>
+</tr>
+</tbody>
+</table>
+</div>
 </div>
 <div class="section level2">
 <h2 id="session-duckdb-cache">Session DuckDB cache<a class="anchor" aria-label="anchor" href="#session-duckdb-cache"></a>
@@ -1510,6 +1637,65 @@ list_tables().</td>
 <td><code>n_preview</code></td>
 <td>no</td>
 <td>Number of sample rows to include (default 5).</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="section level3">
+<h3 id="export_table">
+<code>export_table</code><a class="anchor" aria-label="anchor" href="#export_table"></a>
+</h3>
+<p>Save a cached table, or the result of a query on the cached tables,
+as a CSV or Parquet file in the user’s export folder. Use it when the
+user wants the data itself (a file, a download, all rows, to open in
+Excel, Python or R) rather than an answer: the rows go to the file, and
+this tool returns only the file name, row and column counts and size, so
+large tables do not fill the context. Give either table (a name from a
+data tool or list_tables()) or sql (a DuckDB query, e.g. to filter
+columns or days first). Errors come back as ‘# error: <message>’; if
+export is not set up, pass the message on to the user.</message></p>
+<table class="table">
+<colgroup>
+<col width="33%">
+<col width="33%">
+<col width="33%">
+</colgroup>
+<thead><tr class="header">
+<th>Argument</th>
+<th>Required</th>
+<th>Description</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td><code>file_name</code></td>
+<td>yes</td>
+<td>Plain file name, no folders: letters, digits, ‘.’, ’_‘,’-’. The
+extension of format is added when missing. Example:
+“de_lu_day_ahead_2025”.</td>
+</tr>
+<tr class="even">
+<td><code>table</code></td>
+<td>no</td>
+<td>Cached table to export as a whole.</td>
+</tr>
+<tr class="odd">
+<td><code>sql</code></td>
+<td>no</td>
+<td>DuckDB query whose result is exported, instead of table. Example:
+“SELECT ts_point_dt_start_cet, ts_point_price_amount FROM
+energy_prices_2c603b WHERE ts_classification_sequence_position = 1 ORDER
+BY 1”.</td>
+</tr>
+<tr class="even">
+<td><code>format</code></td>
+<td>no</td>
+<td>“csv” (default; opens in any spreadsheet) or “parquet” (smaller and
+typed; for Python, R, DuckDB or Power BI).</td>
+</tr>
+<tr class="odd">
+<td><code>overwrite</code></td>
+<td>no</td>
+<td>Replace an existing file of that name (default false).</td>
 </tr>
 </tbody>
 </table>

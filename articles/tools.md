@@ -1,6 +1,6 @@
 # MCP tools
 
-The server exposes **30 tools**. The time-series tools store their full
+The server exposes **32 tools**. The time-series tools store their full
 result in a session DuckDB table and return a short summary that points
 at it. The LLM then uses `sql_query` to aggregate, filter or join. The
 EIC lookup tools and `get_news` return CSV directly. All dates are
@@ -516,6 +516,67 @@ process_type (optional): ‘A46’ FCR, ‘A47’ mFRR, ‘A51’ aFRR, ‘A52�
 | `period_end` | yes | End date YYYY-MM-DD (CET). |
 | `process_type` | no | Optional reserve type: ‘A46’ FCR, ‘A47’ mFRR, ‘A51’ aFRR, ‘A52’ RR. |
 
+### `balancing`
+
+Get real balancing market data beyond imbalance prices/volumes and
+contracted reserves: activated balancing energy prices, procured
+balancing capacity and its price, area control error, aggregated
+balancing energy bids, TSO balancing expenses and income, FCR
+dimensioning, FRR/RR capacity, and imbalance netting / aFRR / mFRR
+cross-border exchange (PICASSO, MARI, IGCC) volumes. Returns actual
+ENTSO-E data - do NOT generate synthetic values. type (per area, needs
+eic): ‘procured_capacity’ (default; GL EB 12.3.F, MW in
+ts_point_quantity, price in procurement_price_amount; process_type ‘A51’
+aFRR (default), ‘A47’ mFRR, ‘A52’ FCR; optional market_agreement_type),
+‘activated_prices’ (17.1.F prices of activated balancing energy and aFRR
+cross-border marginal prices, in ts_point_activation_price_amount,
+UP/DOWN in ts_flow_direction_def; series differing only in
+ts_standard_market_product_type are separate products, filter on it;
+optional business_type, e.g. ‘A96’ aFRR, ‘A97’ mFRR), ‘current_state’
+(12.3.A area control error per minute, at most 100 days),
+‘aggregated_bids’ (12.3.E; MW in ts_point_quantity and
+ts_point_secondary_quantity; process_type ‘A51’ aFRR (default), ‘A47’
+mFRR, ‘A46’ RR, ‘A60’/‘A61’ mFRR scheduled/direct, ‘A67’/‘A68’ aFRR
+central/local), ‘financial’ (17.1.I monthly expenses and income in
+financial_price_amount, UP/DOWN in financial_price_direction_def; months
+to a year are fine), ‘fcr_total’ (SO GL 187.2; eic of a synchronous
+area, e.g. ‘10YEU-CONT-SYNC0’ Continental Europe; yearly), ‘fcr_shares’
+(187.2 share per LFC block, e.g. ‘10YCB-GERMANY–8’; yearly),
+‘rr_frr_capacity’ (SO GL 188.4/189.3; process_type ‘A56’ FRR (default)
+or ‘A46’ RR), ‘rr_frr_sharing’ (SO GL 190.1 RR/FRR capacity shared
+within a synchronous area; eic of the area, optional eic_in acquiring
+and eic_out connecting area; process_type ‘A51’ aFRR (default), ‘A47’
+mFRR, ‘A46’ RR; rarely published), ‘bid_availability’ (IF mFRR 9.9, aFRR
+9.6/9.8 changes to bid availability; business_type ‘C46’ dynamic
+stability limit (default), ‘C40’ conditional bid, ‘C41’ thermal, ‘C42’
+frequency, ‘C43’ voltage, ‘C44’ current, ‘C45’ short-circuit current
+limit; rarely published), ‘netted_volumes’ (IF 3.10 imbalance netting,
+at most 1 day), ‘exchanged_volumes’ (IF 3.16/3.17; process_type ‘A51’
+aFRR (default), ‘A60’/‘A61’ mFRR; at most 1 day, very fine-grained: tens
+of thousands of rows per day). In both volume types, rows where the
+queried eic is in ts_connecting_domain_mrid are exports, in
+ts_acquiring_domain_mrid imports. type (per border, needs eic_in and
+eic_out): ‘border_volumes’ (IF 3.10/3.16/3.17 volumes from eic_out
+(connecting) to eic_in (acquiring); process_type ‘A63’ imbalance netting
+(default), ‘A51’ aFRR, ‘A60’/‘A61’ mFRR; at most 1 day),
+‘border_capacity_limit’ (IF 4.3/4.4 limits on a border between LFC or
+scheduling areas; process_type ‘A51’ aFRR (default), ‘A47’ mFRR, ‘A63’
+imbalance netting). Not every TSO publishes every series: a result with
+reason_code 999 means ENTSO-E has no data for that area and period, so
+try a neighbouring area or another process_type.
+
+| Argument | Required | Description |
+|----|----|----|
+| `period_start` | yes | Start date YYYY-MM-DD (CET). Keep to 1 day for the volume types and 1-7 days for ‘procured_capacity’, ‘activated_prices’, ‘current_state’, ‘aggregated_bids’ and ‘bid_availability’; use months to a year for ‘financial’, ‘fcr_total’, ‘fcr_shares’, ‘rr_frr_capacity’ and ‘rr_frr_sharing’. |
+| `period_end` | yes | End date YYYY-MM-DD (CET). |
+| `type` | no | Series: ‘procured_capacity’ (default), ‘activated_prices’, ‘current_state’, ‘aggregated_bids’, ‘financial’, ‘fcr_total’, ‘fcr_shares’, ‘rr_frr_capacity’, ‘rr_frr_sharing’, ‘bid_availability’, ‘netted_volumes’, ‘exchanged_volumes’, ‘border_volumes’, ‘border_capacity_limit’. |
+| `eic` | no | EIC code of the control area, LFC block or synchronous area, e.g. ‘10YCZ-CEPS—–N’, ‘10YAT-APG——L’. Used with every type except ‘border_volumes’ and ‘border_capacity_limit’. |
+| `eic_in` | no | EIC code of the in / acquiring area. Used with ‘border_volumes’, ‘border_capacity_limit’ and (optional) ‘rr_frr_sharing’. |
+| `eic_out` | no | EIC code of the out / connecting area. Used with ‘border_volumes’, ‘border_capacity_limit’ and (optional) ‘rr_frr_sharing’. |
+| `process_type` | no | Reserve or process code; each type’s default and allowed codes are listed in the tool description. Omit for the default. |
+| `market_agreement_type` | no | Only with ‘procured_capacity’: ‘A01’ Daily, ‘A02’ Weekly, ‘A03’ Monthly, ‘A04’ Yearly, ‘A06’ Long term, ‘A07’ Intraday, ‘A13’ Hourly. Omit for all of them. |
+| `business_type` | no | Only with ‘activated_prices’ (optional filter, e.g. ‘A96’ aFRR, ‘A97’ mFRR) and ‘bid_availability’ (default ‘C46’; codes in the tool description). |
+
 ## Session DuckDB cache
 
 ### `sql_query`
@@ -559,3 +620,23 @@ sql_query().
 |----|----|----|
 | `name` | yes | Table name as returned by a data-fetching tool or list_tables(). |
 | `n_preview` | no | Number of sample rows to include (default 5). |
+
+### `export_table`
+
+Save a cached table, or the result of a query on the cached tables, as a
+CSV or Parquet file in the user’s export folder. Use it when the user
+wants the data itself (a file, a download, all rows, to open in Excel,
+Python or R) rather than an answer: the rows go to the file, and this
+tool returns only the file name, row and column counts and size, so
+large tables do not fill the context. Give either table (a name from a
+data tool or list_tables()) or sql (a DuckDB query, e.g. to filter
+columns or days first). Errors come back as ‘# error: ’; if export is
+not set up, pass the message on to the user.
+
+| Argument | Required | Description |
+|----|----|----|
+| `file_name` | yes | Plain file name, no folders: letters, digits, ‘.’, ’\_‘,’-’. The extension of format is added when missing. Example: “de_lu_day_ahead_2025”. |
+| `table` | no | Cached table to export as a whole. |
+| `sql` | no | DuckDB query whose result is exported, instead of table. Example: “SELECT ts_point_dt_start_cet, ts_point_price_amount FROM energy_prices_2c603b WHERE ts_classification_sequence_position = 1 ORDER BY 1”. |
+| `format` | no | “csv” (default; opens in any spreadsheet) or “parquet” (smaller and typed; for Python, R, DuckDB or Power BI). |
+| `overwrite` | no | Replace an existing file of that name (default false). |

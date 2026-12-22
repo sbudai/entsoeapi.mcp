@@ -1,5 +1,82 @@
 # Changelog
 
+## entsoeapi.mcp 0.7.0
+
+### entsoeapi 1.3.2 and 1.3.3
+
+- **New `balancing` tool**, one tool with a `type` argument so the tool
+  list sent with every request grows by one. Per area (`eic`):
+  `procured_capacity` (default, GL EB 12.3.F, MW and procurement price),
+  `activated_prices` (17.1.F activated balancing energy prices and aFRR
+  cross-border marginal prices), `current_state` (12.3.A area control
+  error), `aggregated_bids` (12.3.E), `financial` (17.1.I TSO expenses
+  and income), `fcr_total` and `fcr_shares` (SO GL 187.2),
+  `rr_frr_capacity` (SO GL 188.4 / 189.3), `rr_frr_sharing` (SO GL
+  190.1), `bid_availability` (IF mFRR 9.9, aFRR 9.6 / 9.8),
+  `netted_volumes` (IF 3.10) and `exchanged_volumes` (IF 3.16 / 3.17).
+  Per border (`eic_in` acquiring, `eic_out` connecting):
+  `border_volumes` (IF 3.10 / 3.16 / 3.17) and `border_capacity_limit`
+  (IF 4.3 / 4.4). Series that need a reserve type default to the most
+  published one (aFRR, FRR or imbalance netting).
+- **Requires entsoeapi \>= 1.3.3**. Version 1.3.2 keeps the activation
+  price, the secondary bid quantity and the market product type in the
+  tidy output, and sends the domain parameters the API expects for
+  `changes_to_bid_availability()` and
+  `sharing_of_rr_and_frr_capacity()`. Version 1.3.3 retries busy API
+  answers (HTTP 503, 527, 599) and timed-out requests up to 3 times; see
+  the bug fixes below for its EIC cache fix.
+- `elastic_demands()` and `allocation_of_cross_zonal_balancing_cap()`
+  are not wrapped: they returned no data for any area or border tried.
+
+### Export to CSV or Parquet
+
+- **New `export_table` tool** saves a cached table, or the result of a
+  query on the cached tables, as a CSV or Parquet file in an export
+  folder, and returns only the file name, row and column counts and
+  size, so large tables reach the user’s disk without filling the
+  context window. In the Docker image the folder is `/home/mcp/export`
+  (`ENTSOEAPI_MCP_EXPORT_DIR`); mount a folder of the host on it, see
+  the README. The files are written by a separate DuckDB connection that
+  may write to that folder only, so `sql_query` stays without file
+  access.
+- The image’s `mcp` user now has a fixed uid and gid, 999, which the
+  Podman export setup (`--userns=keep-id:uid=999,gid=999`) relies on.
+
+### Documentation
+
+- **The README is written for any MCP client**, not only Claude: setup
+  explains the command, arguments and `ENTSOE_PAT` every client needs,
+  then gives notes for Claude Desktop, Claude Code, Codex, Cursor,
+  Windsurf, VS Code and ChatGPT. It also fixes the location of Claude
+  Desktop’s config file on macOS.
+- **New “How it works” diagram** (Mermaid) of the client, the container,
+  the session DuckDB, the ENTSO-E API and the export folder.
+- **Podman** is covered next to Docker (full image name
+  `docker.io/sbudai/entsoeapi.mcp`, export options for rootless Podman).
+- **Upgrade guide**: steps for every upgrade, the one-off steps for
+  0.7.0 (clear the `entsoeapi-cache` volume once, optional export
+  folder), and pinning a version tag and rolling back.
+- The server instructions, README and skill speak of Central European
+  time (CET/CEST) instead of “CET”, and the startup check in the README
+  and the release checklist uses MCP protocol version 2025-06-18, which
+  also shows the server’s instructions.
+
+### Bug fixes
+
+- **No more `argument "subset" is missing` errors** after a failed
+  download of an EIC name table (entsoeapi 1.3.3). entsoeapi used to
+  cache the failed download as if it were the table, and because this
+  server keeps that cache on disk, every tool that adds area names
+  (e.g. `energy_prices` for DE-LU) failed with this error for up to a
+  day, also after restarts. A failure is no longer cached, and when the
+  names cannot be downloaded the data still comes back, with empty
+  `*_name` columns.
+- **Dates are parsed in `Europe/Brussels`** instead of the legacy `CET`
+  zone, as entsoeapi 1.3.2 does. Newer systems such as Ubuntu 26.04 no
+  longer ship `CET`, and R then silently uses UTC, which shifts every
+  requested period by one or two hours. The offsets are the same (CET in
+  winter, CEST in summer), so results do not change where `CET` exists.
+
 ## entsoeapi.mcp 0.6.3
 
 - **Unit EICs survive result slimming**: `slim_ts()` now keeps the
