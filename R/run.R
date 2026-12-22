@@ -100,6 +100,8 @@ server_instructions <- paste(
   "row cap) instead of calling the data tool again. Repeating a call with",
   "the same arguments reuses the cached table; list_tables and",
   "describe_table show what is already cached.",
+  "(4) When the user wants the data itself (a file, all rows), save it with",
+  "export_table as CSV or Parquet instead of printing rows.",
   "If a result reports several series (e.g. price sequences), filter",
   "explicitly or ask which one the user means.",
   "Errors come back as text starting with '# error:'; read them and retry",
@@ -273,6 +275,7 @@ all_tools <- function() {
     # Session DuckDB cache  # nolint: commented_code_linter
     tool_sql_query,  # nolint: object_usage_linter
     tool_list_tables,  # nolint: object_usage_linter
-    tool_describe_table  # nolint: object_usage_linter
+    tool_describe_table,  # nolint: object_usage_linter
+    tool_export_table  # nolint: object_usage_linter
   )
 }

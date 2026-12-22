@@ -5,9 +5,9 @@
 
 <!-- badges: start -->
 
-![Tests](https://img.shields.io/badge/tests-131%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-148%20passing-brightgreen)
 ![Coverage](https://img.shields.io/badge/coverage-99%25-brightgreen)
-![Tools](https://img.shields.io/badge/tools-31-blue)
+![Tools](https://img.shields.io/badge/tools-32-blue)
 ![R](https://img.shields.io/badge/R-%E2%89%A5%204.2.0-blue)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
@@ -261,7 +261,7 @@ docker run --rm sbudai/entsoeapi.mcp:latest Rscript -e 'cat(as.character(package
 
 ------------------------------------------------------------------------
 
-## Available tools (31)
+## Available tools (32)
 
 The 22 time-series tools return a compact envelope pointing at a cached
 DuckDB table (`{table, rows, schema, preview, SQL hint}`). Use
@@ -388,6 +388,7 @@ Plus one tool (`balancing`) with a `type` parameter. Area types take `eic`; bord
 | `sql_query` | Run a SQL query (DuckDB dialect) against cached tables. Returns CSV, capped at `max_rows` (default 100). Raise the cap for plotting (e.g. 800 for monthly hourly data); avoid values above 5000. |
 | `list_tables` | List every cached table in this session with row counts and column schemas. |
 | `describe_table` | Schema + row count + N sample rows for one named table. |
+| `export_table` | Save a cached table, or a query result, as a CSV or Parquet file in your export folder. Returns only the file name, row and column counts and size, never the rows. See [Exporting to CSV or Parquet](#exporting-to-csv-or-parquet). |
 
 Every time-series tool inserts its full result into an in-memory DuckDB
 table and returns an envelope. The envelope tells Claude — in every call
@@ -455,6 +456,22 @@ for January 2024”*:
     — 5 weekly rows instead of 2,976 quarter-hourly rows
 
 ------------------------------------------------------------------------
+
+## Exporting to CSV or Parquet {#exporting-to-csv-or-parquet}
+
+When you want the data itself rather than an answer, ask for a file: *"Save the 2025 day-ahead prices of DE-LU as a Parquet file."* The model calls `export_table`, which writes the cached table (or the result of a query on it) to a file and returns only its name, row and column counts and size, so even a year of 15-minute data never passes through the context window. CSV opens in any spreadsheet; Parquet is smaller and keeps the column types, for Python, R, DuckDB or Power BI.
+
+The server writes to `/home/mcp/export` inside the container. Mount a folder of your computer there by adding a `-v` option to the `docker run` part of your client configuration (Step 3):
+
+| Setup | Add to `docker run` |
+|----|----|
+| Docker Desktop on macOS | `-v ~/entsoe-exports:/home/mcp/export` |
+| Docker Desktop on Windows | `-v C:\Users\<you>\entsoe-exports:/home/mcp/export` (in JSON: `"-v", "C:\\Users\\<you>\\entsoe-exports:/home/mcp/export"`) |
+| Docker Engine on Linux | the `-v` as on macOS, plus `--user "$(id -u):$(id -g)"` so the server may write to your folder |
+| Podman (rootless) | `-v ~/entsoe-exports:/home/mcp/export:Z` plus `--userns=keep-id:uid=999,gid=999` |
+| Native R (any system) | no mount; set `ENTSOEAPI_MCP_EXPORT_DIR` to a folder, e.g. `C:/Users/<you>/entsoe-exports` |
+
+On SELinux systems (Fedora, RHEL) end the `-v` option with `:Z` for Docker too, so the container may write to the folder. `~` and `$(id -u)` are expanded only by a shell, as in the `sh -c` entry of Step 3; where the client runs `docker` directly, write the full path (e.g. `/home/<you>/entsoe-exports`). `/home/mcp/export` is a path inside the container, which is Linux on every system, so it stays the same on Windows. Create the folder first. Without a mount the tool says that export is not set up, so nothing is written where you cannot reach it. Export never weakens the sandbox of `sql_query`: the files are written by a separate DuckDB connection that may write to the export folder only. In the shared-container setup, run `docker stop entsoeapi.mcp` after changing the options, so the next session recreates the container with them.
 
 ## Tips for good results
 
@@ -606,16 +623,16 @@ the Transparency Platform.
     ├── RELEASE_CHECKLIST     # What to check during launching a new version
     ├── R/
     |   ├── run.R             # Entry point: run() → mcp_server(tools = all_tools()), server instructions
-    |   ├── tools.R           # All 30 ellmer::tool() definitions
+    |   ├── tools.R           # All 32 ellmer::tool() definitions
     |   ├── utils.R           # parse_date(), slim_ts(), safe_to_csv(), safe_to_cache()
-    |   └── db.R              # In-memory DuckDB singleton + sql_query / list / describe helpers
+    |   └── db.R              # In-memory DuckDB singleton + sql_query / list / describe / export helpers
     ├── tests
     |   ├── testthat.R        # Test framework helper
     |   └── testthat
     |       ├── test-run.R    # Unit tests of run.R (16 tests)
-    |       ├── test-tools.R  # Unit tests of tools.R (60 tests)
-    |       ├── test-utils.R  # Unit tests of utils.R (20 tests)
-    |       └── test-db.R     # Unit tests of db.R (35 tests)
+    |       ├── test-tools.R  # Unit tests of tools.R (68 tests)
+    |       ├── test-utils.R  # Unit tests of utils.R (21 tests)
+    |       └── test-db.R     # Unit tests of db.R (43 tests)
     ├── inst
     |   └── skills
     |       └── entsoe-market-data

@@ -1497,3 +1497,33 @@ testthat::test_that(
     )
   }
 )
+
+
+# ── tool_export_table ────────────────────────────────────────────────────────
+
+testthat::test_that(
+  desc = "tool_export_table passes its arguments on to db_export()",
+  code = {
+    captured <- NULL
+    testthat::local_mocked_bindings(
+      db_export = \(...) {
+        captured <<- list(...)
+        "# exported: x.csv"
+      },
+      .package = "entsoeapi.mcp"
+    )
+    out <- entsoeapi.mcp:::tool_export_table(
+      file_name = "x", table = "t1", format = "parquet", overwrite = TRUE
+    )
+    testthat::expect_identical(object = out, expected = "# exported: x.csv")
+    testthat::expect_identical(object = captured$table, expected = "t1")
+    testthat::expect_null(object = captured$sql)
+    testthat::expect_identical(object = captured$format, expected = "parquet")
+    testthat::expect_identical(object = captured$file_name, expected = "x")
+    testthat::expect_true(object = captured$overwrite)
+
+    entsoeapi.mcp:::tool_export_table(file_name = "y", sql = "SELECT 1")
+    testthat::expect_identical(object = captured$format, expected = "csv")
+    testthat::expect_false(object = captured$overwrite)
+  }
+)

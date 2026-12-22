@@ -1823,3 +1823,62 @@ tool_describe_table <- tool(
     )
   )
 )
+
+
+tool_export_table <- tool(
+  name = "export_table",
+  fun = \(file_name, table = NULL, sql = NULL, format = "csv",
+          overwrite = FALSE) {
+    db_export(
+      table = table,
+      sql = sql,
+      format = format,
+      file_name = file_name,
+      overwrite = isTRUE(overwrite)
+    )
+  },
+  description = paste(
+    "Save a cached table, or the result of a query on the cached tables, as",
+    "a CSV or Parquet file in the user's export folder. Use it when the user",
+    "wants the data itself (a file, a download, all rows, to open in Excel,",
+    "Python or R) rather than an answer: the rows go to the file, and this",
+    "tool returns only the file name, row and column counts and size, so",
+    "large tables do not fill the context. Give either table (a name from a",
+    "data tool or list_tables()) or sql (a DuckDB query, e.g. to filter",
+    "columns or days first). Errors come back as '# error: <message>'; if",
+    "export is not set up, pass the message on to the user."
+  ),
+  arguments = list(
+    file_name = type_string(
+      description = paste(
+        "Plain file name, no folders: letters, digits, '.', '_', '-'.",
+        "The extension of format is added when missing. Example:",
+        "\"de_lu_day_ahead_2025\"."
+      )
+    ),
+    table = type_string(
+      description = "Cached table to export as a whole.",
+      required = FALSE
+    ),
+    sql = type_string(
+      description = paste(
+        "DuckDB query whose result is exported, instead of table. Example:",
+        "\"SELECT ts_point_dt_start_cet, ts_point_price_amount FROM",
+        "energy_prices_2c603b WHERE ts_classification_sequence_position",
+        "= 1 ORDER BY 1\"."
+      ),
+      required = FALSE
+    ),
+    format = type_string(
+      description = paste(
+        "\"csv\" (default; opens in any spreadsheet) or \"parquet\"",
+        "(smaller and typed; for Python, R, DuckDB or Power BI)."
+      ),
+      required = FALSE
+    ),
+    overwrite = type_boolean(
+      description = "Replace an existing file of that name (default false).",
+      required = FALSE
+    )
+  )
+)

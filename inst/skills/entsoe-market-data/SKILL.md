@@ -83,6 +83,12 @@ GROUP BY 1 ORDER BY 1
   Use `list_tables` and `describe_table` to see what is already cached
   before fetching again.
 - The database is sandboxed: no file or network access, no `SET`.
+- When the user wants the data itself (a file, all rows, something to open
+  in Excel, Python or R), call `export_table` with a `table` or a `sql`
+  query, `format = "csv"` or `"parquet"` and a plain `file_name`. It returns
+  only the file name and counts; tell the user the file name. If it reports
+  that export is not set up, pass that message on: the user has to mount an
+  export folder.
 
 ## Which tool for which question
 

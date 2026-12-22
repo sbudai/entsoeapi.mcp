@@ -30,7 +30,19 @@ editor_options:
 - `elastic_demands()` and `allocation_of_cross_zonal_balancing_cap()` are not
   wrapped: they returned no data for any area or border tried.
 
-## Bug fixes
+## Export to CSV or Parquet
+
+- **New `export_table` tool** saves a cached table, or the result of a query
+  on the cached tables, as a CSV or Parquet file in an export folder, and
+  returns only the file name, row and column counts and size, so large
+  tables reach the user's disk without filling the context window. In the
+  Docker image the folder is `/home/mcp/export`
+  (`ENTSOEAPI_MCP_EXPORT_DIR`); mount a folder of the host on it, see the
+  README. The files are written by a separate DuckDB connection that may
+  write to that folder only, so `sql_query` stays without file access.
+- The image's `mcp` user now has a fixed uid and gid, 999, which the
+  Podman export setup (`--userns=keep-id:uid=999,gid=999`) relies on.
+
 
 - **No more `argument "subset" is missing` errors** after a failed download
   of an EIC name table (entsoeapi 1.3.3). entsoeapi used to cache the failed

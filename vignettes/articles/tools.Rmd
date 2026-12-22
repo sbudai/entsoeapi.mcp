@@ -41,7 +41,9 @@ sections <- list(
     "imbalance_prices", "imbalance_volumes", "contracted_reserves",
     "balancing"
   ),
-  "Session DuckDB cache" = c("sql_query", "list_tables", "describe_table")
+  "Session DuckDB cache" = c(
+    "sql_query", "list_tables", "describe_table", "export_table"
+  )
 )
 sections[["Other"]] <- setdiff(tool_names, unlist(sections))
 

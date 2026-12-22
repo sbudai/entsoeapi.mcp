@@ -535,3 +535,221 @@ db_describe <- function(name, n_preview = 5L) {
     multi_series_lines = ms
   )
 }
+
+
+# ============================================================
+# Export to files
+# ============================================================
+#
+# sql_query cannot write files: its connection is sandboxed (see db_con()).
+# db_export() copies a cached table, or a query result, into a separate,
+# short-lived DuckDB connection that may write to one folder only - the
+# export folder - and has its configuration locked like the session one.
+# The tool result holds a summary (file name, rows, columns, size), never
+# data rows, so large tables reach the user's disk without passing through
+# the model's context window.
+
+#' Resolve the export folder
+#'
+#' @param dir Export folder. Read from `ENTSOEAPI_MCP_EXPORT_DIR`; empty
+#'   disables export.
+#'
+#' @return A list with `dir` (normalised path, or `NULL`) and `problem` (a
+#'   sentence for the error message when `dir` is `NULL`).
+#'
+#' @noRd
+db_export_dir <- function(
+  dir = Sys.getenv(x = "ENTSOEAPI_MCP_EXPORT_DIR", unset = "")
+) {
+  setup_hint <- paste(
+    "Ask the user to mount a folder of their computer on /home/mcp/export",
+    "(e.g. -v ~/entsoe-exports:/home/mcp/export in the docker run command),",
+    "or, without a container, to set ENTSOEAPI_MCP_EXPORT_DIR to a folder."
+  )
+  if (!nzchar(dir)) {
+    return(list(dir = NULL, problem = paste(
+      "export is not set up (ENTSOEAPI_MCP_EXPORT_DIR is empty).", setup_hint
+    )))
+  }
+  if (!dir.exists(paths = dir)) {
+    return(list(dir = NULL, problem = paste0(
+      "export is not set up: the export folder ", dir, " does not exist ",
+      "(no folder is mounted there). ", setup_hint
+    )))
+  }
+  if (file.access(names = dir, mode = 2L) != 0L) {
+    return(list(dir = NULL, problem = paste0(
+      "the export folder ", dir, " is not writable by the server's user. ",
+      "With Docker on Linux, start the server with ",
+      "--user \"$(id -u):$(id -g)\"; with rootless Podman, add ",
+      "--userns=keep-id:uid=999,gid=999; on SELinux systems (Fedora, RHEL) ",
+      "also end the -v option with :Z."
+    )))
+  }
+  # forward slashes, so a Windows path (native R) is a valid DuckDB string
+  list(
+    dir = normalizePath(path = dir, winslash = "/", mustWork = TRUE),
+    problem = NULL
+  )
+}
+
+
+#' Check and complete an export file name
+#'
+#' Only a plain file name is accepted (letters, digits, `.`, `_`, `-`; no
+#' folders, no leading dot), so the file always lands in the export folder.
+#' The extension of `format` is added when missing.
+#'
+#' @param file_name File name requested by the model.
+#' @param format `"csv"` or `"parquet"`.
+#'
+#' @return The file name with extension, or a condition object with the
+#'   reason it was refused.
+#'
+#' @noRd
+db_export_file_name <- function(file_name, format) {
+  ext <- paste0(".", format)
+  if (!is.character(file_name) || length(file_name) != 1L ||
+        is.na(file_name) ||
+        !grepl(pattern = "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$", x = file_name)) {
+    return(simpleError(message = paste(
+      "file_name must be a plain file name of up to 100 characters",
+      "(letters, digits, '.', '_', '-'; no folders), e.g.",
+      paste0("'de_lu_prices_2025", ext, "'")
+    )))
+  }
+  current <- tolower(x = tools::file_ext(x = file_name))
+  if (current %in% c("csv", "parquet") && current != format) {
+    return(simpleError(message = paste0(
+      "file_name ends in .", current, " but format is '", format, "'"
+    )))
+  }
+  if (current != format) file_name <- paste0(file_name, ext)
+  file_name
+}
+
+
+#' Write a cached table or a query result to a CSV or Parquet file
+#'
+#' @param table Name of a cached table, or `NULL`.
+#' @param sql A DuckDB query against the cached tables, or `NULL`. Exactly
+#'   one of `table` and `sql` must be given.
+#' @param format `"csv"` (with a header row) or `"parquet"`.
+#' @param file_name File name inside the export folder; see
+#'   `db_export_file_name()`.
+#' @param overwrite Replace an existing file of that name.
+#' @param export_dir Export folder; see `db_export_dir()`.
+#'
+#' @return A short text summary (no data rows), or `"# error: <msg>"`.
+#'
+#' @importFrom DBI dbConnect dbDisconnect dbExecute dbExistsTable dbGetQuery
+#'   dbQuoteIdentifier
+#' @importFrom duckdb duckdb duckdb_register
+#'
+#' @noRd
+db_export <- function(
+  table = NULL,
+  sql = NULL,
+  format = "csv",
+  file_name,
+  overwrite = FALSE,
+  export_dir = Sys.getenv(x = "ENTSOEAPI_MCP_EXPORT_DIR", unset = "")
+) {
+  err <- \(msg) paste0("# error: ", msg)
+  has_table <- !is.null(table) && !is.na(table) && nzchar(table)
+  has_sql <- !is.null(sql) && !is.na(sql) && nzchar(sql)
+  if (has_table == has_sql) {
+    return(err("give either table or sql, not both and not neither"))
+  }
+  if (!format %in% c("csv", "parquet")) {
+    return(err("format must be 'csv' or 'parquet'"))
+  }
+  file_name <- db_export_file_name(file_name = file_name, format = format)
+  if (inherits(x = file_name, what = "error")) {
+    return(err(conditionMessage(c = file_name)))
+  }
+  folder <- db_export_dir(dir = export_dir)
+  if (is.null(folder$dir)) return(err(folder$problem))
+  path <- file.path(folder$dir, file_name)
+  if (file.exists(path) && !isTRUE(overwrite)) {
+    return(err(paste0(
+      file_name, " already exists in the export folder; choose another ",
+      "file_name or pass overwrite = true"
+    )))
+  }
+
+  # Read the rows from the sandboxed session database ...
+  con <- db_con()
+  if (has_table) {
+    if (!dbExistsTable(conn = con, name = table)) {  # nolint: object_usage_linter
+      return(err(paste0("table '", table, "' not found; see list_tables()")))
+    }
+    sql <- paste(
+      "SELECT * FROM",
+      dbQuoteIdentifier(conn = con, x = table)  # nolint: object_usage_linter
+    )
+  }
+  df <- tryCatch(
+    expr = dbGetQuery(conn = con, statement = sql),  # nolint: object_usage_linter
+    error = \(e) e
+  )
+  if (inherits(x = df, what = "error")) return(err(conditionMessage(c = df)))
+  if (!is.data.frame(df)) return(err("the query returned no table"))
+
+  # ... and write them from a connection that may write the export folder
+  # only. allowed_directories has to be set before external access is
+  # switched off, and lock_configuration comes last, as in db_con().
+  out <- dbConnect(drv = duckdb(), dbdir = ":memory:")  # nolint: object_usage_linter
+  on.exit(
+    expr = dbDisconnect(conn = out, shutdown = TRUE),  # nolint: object_usage_linter
+    add = TRUE
+  )
+  quote_sql <- \(x) {
+    paste0("'", gsub(pattern = "'", replacement = "''", x = x), "'")
+  }
+  written <- tryCatch(
+    expr = {
+      for (stmt in c(
+        sprintf("SET allowed_directories = [%s]", quote_sql(folder$dir)),
+        "SET enable_external_access = false",
+        "SET lock_configuration = true"
+      )) {
+        dbExecute(conn = out, statement = stmt)  # nolint: object_usage_linter
+      }
+      duckdb_register(conn = out, name = "export_data", df = df)  # nolint: object_usage_linter
+      options_sql <- switch(
+        EXPR = format,
+        csv = "FORMAT csv, HEADER",
+        parquet = "FORMAT parquet"
+      )
+      dbExecute(  # nolint: object_usage_linter
+        conn = out,
+        statement = sprintf(
+          "COPY export_data TO %s (%s)", quote_sql(path), options_sql
+        )
+      )
+      TRUE
+    },
+    error = \(e) e
+  )
+  if (inherits(x = written, what = "error")) {
+    return(err(conditionMessage(c = written)))
+  }
+
+  size_mb <- file.size(path) / 1024^2
+  paste(
+    paste0("# exported: ", file_name),
+    paste0("# folder: ", folder$dir),
+    paste0("# format: ", format),
+    paste0("# rows: ", nrow(df)),
+    paste0(
+      "# columns: ", ncol(df), " (", paste(names(df), collapse = ", "), ")"
+    ),
+    sprintf("# size: %.2f MB", size_mb),
+    paste(
+      "# The rows are in the file, not in this result. Tell the user the",
+      "file name; it is in the folder they mounted for exports."
+    ),
+    sep = "\n"
+  )
+}
