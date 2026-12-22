@@ -43,6 +43,26 @@ editor_options:
 - The image's `mcp` user now has a fixed uid and gid, 999, which the
   Podman export setup (`--userns=keep-id:uid=999,gid=999`) relies on.
 
+## Documentation
+
+- **The README is written for any MCP client**, not only Claude: setup
+  explains the command, arguments and `ENTSOE_PAT` every client needs, then
+  gives notes for Claude Desktop, Claude Code, Codex, Cursor, Windsurf,
+  VS Code and ChatGPT. It also fixes the location of Claude Desktop's
+  config file on macOS.
+- **New "How it works" diagram** (Mermaid) of the client, the container,
+  the session DuckDB, the ENTSO-E API and the export folder.
+- **Podman** is covered next to Docker (full image name
+  `docker.io/sbudai/entsoeapi.mcp`, export options for rootless Podman).
+- **Upgrade guide**: steps for every upgrade, the one-off steps for 0.7.0
+  (clear the `entsoeapi-cache` volume once, optional export folder), and
+  pinning a version tag and rolling back.
+- The server instructions, README and skill speak of Central European time
+  (CET/CEST) instead of "CET", and the startup check in the README and the
+  release checklist uses MCP protocol version 2025-06-18, which also shows
+  the server's instructions.
+
+## Bug fixes
 
 - **No more `argument "subset" is missing` errors** after a failed download
   of an EIC name table (entsoeapi 1.3.3). entsoeapi used to cache the failed

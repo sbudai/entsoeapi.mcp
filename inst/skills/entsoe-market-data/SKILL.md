@@ -36,7 +36,8 @@ participants, power plants and other objects the same way.
 
 ### 2. Fetch the data once
 
-Dates are `YYYY-MM-DD` strings in CET. One request covers at most one year;
+Dates are `YYYY-MM-DD` strings in Central European time (CET/CEST). One
+request covers at most one year;
 short ranges (a few days) are much faster, especially for 15-minute data and
 for the `per_unit` generation and outage tools, which send one request per
 day.
@@ -130,7 +131,7 @@ Each tool's own description lists its remaining codes and options.
   with estimates.
 - **Errors** come back as text starting with `# error:`. Read the message,
   fix the arguments (date format, EIC, code value) and retry.
-- **Time zone.** Input dates are CET, and `ts_point_dt_start` is UTC: a
+- **Time zone.** Input dates are Central European time, and `ts_point_dt_start` is UTC: a
   Budapest delivery day starts at 22:00 UTC in summer (CEST) and 23:00 UTC in
   winter. Group by `ts_point_dt_start_cet` instead, the same instant in
   Central European wall-clock time with daylight saving already applied.
