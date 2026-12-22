@@ -52,21 +52,21 @@
 
 ## 7. Publish Docker Image
 
-Pushing the `vX.Y.Z` tag in section 6 triggers `.github/workflows/docker.yaml`,
+Pushing the `vX.Y.Z` tag in section 6 triggers `.github/workflows/docker_image.yaml`,
 which builds the image, re-runs the section 5 smoke tests (MCP `initialize` and
 `tools/list`, non-root `mcp` user) and pushes `sbudai/entsoeapi.mcp:vX.Y.Z` and `:latest`
 to Docker Hub (a pre-release tag such as `v1.0.0-rc.1` does not move `latest`).
 The tag must match the `DESCRIPTION` version, or the workflow fails.
 
 - [ ] One-time setup: repository secrets `DOCKERHUB_USERNAME` (`sbudai`) and `DOCKERHUB_TOKEN` (a Docker Hub personal access token with Read & Write scope) exist under *Settings → Secrets and variables → Actions*
-- [ ] The `docker.yaml` run for the tag succeeded: `gh run list --workflow docker.yaml --repo sbudai/entsoeapi.mcp`
+- [ ] The `docker_image.yaml` run for the tag succeeded: `gh run list --workflow docker_image.yaml --repo sbudai/entsoeapi.mcp`
 - [ ] Verify both tags appear at <https://hub.docker.com/r/sbudai/entsoeapi.mcp/tags>
 - [ ] `docker pull sbudai/entsoeapi.mcp:latest` from a clean host and re-run the smoke tests
 
 To (re)publish an existing tag, e.g. one released before the workflow existed,
 run the workflow by hand; set `latest=false` when the tag is not the newest
 release:\
-`gh workflow run docker.yaml --repo sbudai/entsoeapi.mcp -f tag=vX.Y.Z -f latest=true`
+`gh workflow run docker_image.yaml --repo sbudai/entsoeapi.mcp -f tag=vX.Y.Z -f latest=true`
 
 Fallback, if CI is unavailable — publish from the image built in section 5:
 
