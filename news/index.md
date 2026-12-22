@@ -1,5 +1,28 @@
 # Changelog
 
+## entsoeapi.mcp 0.7.1
+
+### Bug fixes
+
+- **Docker image: the disk cache now works when the server runs as
+  another user.** The README’s export setup for Docker Engine on Linux
+  adds `--user "$(id -u):$(id -g)"`, but the cache folder belonged to
+  the image’s user `mcp`, so the server silently fell back to the
+  in-memory cache and downloaded the EIC code tables again in every
+  session. `/home/mcp/.cache` is now writable for any user. A cache
+  volume created by an earlier version keeps the old permissions: remove
+  it once (see *Upgrading to 0.7.1* in the README). Podman with
+  `--userns=keep-id` and setups without `--user` were not affected.
+
+### Documentation
+
+- **The website now draws the “How it works” diagram.** pkgdown showed
+  the Mermaid source as a code block; `_pkgdown.yml` now loads Mermaid
+  12.4.1 (pinned, with its SRI hash) and draws it in the site’s dark
+  theme. The diagram runs top to bottom, so it stays readable in a text
+  column on the website and on GitHub.
+- The website’s reference page counts 32 tools (it said 29).
+
 ## entsoeapi.mcp 0.7.0
 
 ### entsoeapi 1.3.2 and 1.3.3

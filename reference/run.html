@@ -3,7 +3,25 @@
 ENTSO-E Transparency Platform tools to the connected LLM client (e.g.
 Claude Desktop). This function blocks until the client disconnects."><meta property="og:description" content="Launches a Model Context Protocol server over stdin/stdout, exposing all
 ENTSO-E Transparency Platform tools to the connected LLM client (e.g.
-Claude Desktop). This function blocks until the client disconnects."></head><body>
+Claude Desktop). This function blocks until the client disconnects."><script defer src="https://cdn.jsdelivr.net/npm/mermaid@12.4.1/dist/mermaid.min.js" integrity="sha384-z0cuOi4jvuyyFKlaE/uufTDT1IuX+FasUgwIYWcQpTQbzihEruzZs4waB7YMxREO" crossorigin="anonymous"></script><style>
+  pre.mermaid { background: transparent; border: 0; overflow-x: auto; }
+</style><script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (!window.mermaid) return;
+    // Mermaid parses the element's HTML: keep only the diagram text,
+    // without pkgdown's <code> wrapper
+    document.querySelectorAll("pre.mermaid").forEach(function (el) {
+      el.textContent = el.textContent;
+    });
+    // natural size, scrolling sideways on narrow screens, so the
+    // labels stay readable
+    mermaid.initialize({
+      startOnLoad: false, theme: "dark",
+      flowchart: { useMaxWidth: false }
+    });
+    mermaid.run({ querySelector: "pre.mermaid" });
+  });
+</script></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -11,7 +29,7 @@ Claude Desktop). This function blocks until the client disconnects."></head><bod
 
     <a class="navbar-brand me-2" href="../index.html">entsoeapi.mcp</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">

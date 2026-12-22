@@ -20,7 +20,7 @@ container image for Docker or Podman — no R installation required.
 ## How it works
 
 ``` mermaid
-flowchart LR
+flowchart TB
   user([You]) -->|question| client["MCP client<br/>(Claude, Codex, VS Code, Cursor, …)"]
   client <-->|"MCP over stdio:<br/>tool calls and short results"| server
   subgraph container["Container (Docker or Podman)"]
@@ -351,6 +351,22 @@ the steps for your setup.
     ``` bash
     docker run --rm sbudai/entsoeapi.mcp:latest Rscript -e 'cat(as.character(packageVersion("entsoeapi.mcp")))'
     ```
+
+### Upgrading to 0.7.1
+
+0.7.1 fixes the disk cache for Docker Engine on Linux started with
+`--user "$(id -u):$(id -g)"` (the export setup): the server used to fall
+back to an in-memory cache and download the EIC tables again in every
+session. If your configuration has `--user`, remove the cache volume
+once after pulling, because a volume keeps the permissions it was
+created with:
+
+``` bash
+docker stop entsoeapi.mcp
+docker volume rm entsoeapi-cache
+```
+
+Other setups need only the steps of every upgrade.
 
 ### Upgrading to 0.7.0
 
