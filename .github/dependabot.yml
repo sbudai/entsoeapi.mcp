@@ -1,0 +1,28 @@
+# Keeps the GitHub Actions in .github/workflows up to date.
+# The actions are pinned to commit SHAs with the release as a comment
+# (`uses: owner/action@<sha> # vX.Y.Z`); Dependabot updates both.
+# Docs: https://docs.github.com/code-security/dependabot/working-with-dependabot/dependabot-options-reference
+
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    # Open PRs against develop, like any other change; they reach main
+    # with the next release PR.
+    target-branch: "develop"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      timezone: "Europe/Brussels"
+    # Only propose releases that are at least 7 days old, so a hijacked or
+    # broken release has time to be noticed and pulled first.
+    cooldown:
+      default-days: 7
+    # One PR per week for all action updates instead of one per action.
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: "CI"
+    open-pull-requests-limit: 5
