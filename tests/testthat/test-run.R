@@ -1,14 +1,14 @@
 testthat::test_that(
-  desc = "all_tools() returns a list of 30 tool definitions",
+  desc = "all_tools() returns a list of 32 tool definitions",
   code = {
     tools <- entsoeapi.mcp:::all_tools()
     testthat::expect_type(object = tools, type = "list")
-    testthat::expect_length(object = tools, n = 30L)
+    testthat::expect_length(object = tools, n = 32L)
   }
 )
 
 testthat::test_that(
-  desc = "all_tools() includes the three session DuckDB tools",
+  desc = "all_tools() includes the four session DuckDB tools",
   code = {
     tools <- entsoeapi.mcp:::all_tools()
     names_vec <- vapply(
@@ -19,6 +19,7 @@ testthat::test_that(
     testthat::expect_true(object = "sql_query"      %in% names_vec)
     testthat::expect_true(object = "list_tables"    %in% names_vec)
     testthat::expect_true(object = "describe_table" %in% names_vec)
+    testthat::expect_true(object = "export_table"   %in% names_vec)
   }
 )
 
@@ -110,7 +111,7 @@ testthat::test_that(
       }
     )
     testthat::expect_false(object = captured$session_tools)
-    testthat::expect_length(object = captured$tools, n = 30L)
+    testthat::expect_length(object = captured$tools, n = 32L)
   }
 )
 

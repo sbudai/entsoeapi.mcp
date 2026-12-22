@@ -15,3 +15,6 @@ build.log
 ^pkgdown$
 ^vignettes/articles$
 ^docker$
+^AGENTS\.md$
+^CLAUDE\.md$
+^CLAUDE\.local\.md$

@@ -24,5 +24,10 @@ Thumbs.db
 .opencode/
 .positai
 
+# Local agent instructions (GitNexus writes its block here on every re-index)
+AGENTS.md
+CLAUDE.md
+CLAUDE.local.md
+
 # pkgdown site (built and deployed by GitHub Actions)
 docs/

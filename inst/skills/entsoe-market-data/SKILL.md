@@ -36,7 +36,8 @@ participants, power plants and other objects the same way.
 
 ### 2. Fetch the data once
 
-Dates are `YYYY-MM-DD` strings in CET. One request covers at most one year;
+Dates are `YYYY-MM-DD` strings in Central European time (CET/CEST). One
+request covers at most one year;
 short ranges (a few days) are much faster, especially for 15-minute data and
 for the `per_unit` generation and outage tools, which send one request per
 day.
@@ -83,6 +84,12 @@ GROUP BY 1 ORDER BY 1
   Use `list_tables` and `describe_table` to see what is already cached
   before fetching again.
 - The database is sandboxed: no file or network access, no `SET`.
+- When the user wants the data itself (a file, all rows, something to open
+  in Excel, Python or R), call `export_table` with a `table` or a `sql`
+  query, `format = "csv"` or `"parquet"` and a plain `file_name`. It returns
+  only the file name and counts; tell the user the file name. If it reports
+  that export is not set up, pass that message on: the user has to mount an
+  export folder.
 
 ## Which tool for which question
 
@@ -102,6 +109,7 @@ GROUP BY 1 ORDER BY 1
 | Redispatching, countertrading, congestion management costs | `congestion_management` | `type`: `redispatching_internal` (control-area `eic`), `redispatching_cross_border` and `countertrading` (`eic_in`, `eic_out`; try both directions), `costs` (monthly, currency in `ts_currency_unit_name`) |
 | Plant or grid outages | `outages_gen_units`, `outages_prod_units`, `outages_transmission_grid` | |
 | Imbalance price / volume, reserves | `imbalance_prices`, `imbalance_volumes`, `contracted_reserves` | |
+| Activated balancing energy prices, procured balancing capacity, area control error, balancing bids, TSO balancing costs, FCR/FRR/RR capacity, imbalance netting and aFRR/mFRR exchange volumes | `balancing` | `type`: `procured_capacity` (default), `activated_prices`, `current_state`, `aggregated_bids`, `financial`, `fcr_total`, `fcr_shares`, `rr_frr_capacity`, `rr_frr_sharing`, `bid_availability`, `netted_volumes`, `exchanged_volumes` (`eic`); `border_volumes`, `border_capacity_limit` (`eic_in`, `eic_out`) |
 | Platform announcements | `get_news` | |
 
 Each tool's own description lists its remaining codes and options.
@@ -123,7 +131,7 @@ Each tool's own description lists its remaining codes and options.
   with estimates.
 - **Errors** come back as text starting with `# error:`. Read the message,
   fix the arguments (date format, EIC, code value) and retry.
-- **Time zone.** Input dates are CET, and `ts_point_dt_start` is UTC: a
+- **Time zone.** Input dates are Central European time, and `ts_point_dt_start` is UTC: a
   Budapest delivery day starts at 22:00 UTC in summer (CEST) and 23:00 UTC in
   winter. Group by `ts_point_dt_start_cet` instead, the same instant in
   Central European wall-clock time with daylight saving already applied.

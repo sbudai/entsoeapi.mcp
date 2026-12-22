@@ -1240,3 +1240,290 @@ testthat::test_that(
     )
   }
 )
+
+
+# ── tool_balancing switch() branches ─────────────────────────────────────────
+
+.balancing_branches <- list(
+  procured_capacity = "procured_balancing_capacity",
+  activated_prices = "activated_balancing_prices",
+  rr_frr_sharing = "sharing_of_rr_and_frr_capacity",
+  bid_availability = "changes_to_bid_availability",
+  current_state = "current_balancing_state",
+  aggregated_bids = "aggregated_balancing_energy_bids",
+  financial = "financial_expenses_and_income",
+  fcr_total = "fcr_total_capacity",
+  fcr_shares = "shares_of_fcr_capacity",
+  rr_frr_capacity = "rr_and_frr_actual_capacity",
+  netted_volumes = "netted_volumes",
+  exchanged_volumes = "exchanged_volumes",
+  border_volumes = "netted_volumes_per_border",
+  border_capacity_limit = "balancing_border_cap_limit"
+)
+
+for (.type in names(.balancing_branches)) {
+  local({
+    type <- .type
+    fn <- .balancing_branches[[type]]
+    testthat::test_that(
+      desc = paste0("tool_balancing dispatches '", type, "' to ", fn),
+      code = .expect_tool_calls(
+        tool_obj = entsoeapi.mcp:::tool_balancing,
+        entsoeapi_fns = fn,
+        call_args = list(
+          eic = "10YCZ-CEPS-----N",
+          eic_in = "10YBE----------2",
+          eic_out = "10YFR-RTE------C",
+          period_start = "2026-12-10",
+          period_end = "2026-12-11",
+          type = type
+        )
+      )
+    )
+  })
+}
+
+
+testthat::test_that(
+  desc = "tool_balancing dispatches to procured_balancing_capacity by default",
+  code = .expect_tool_calls(
+    tool_obj = entsoeapi.mcp:::tool_balancing,
+    entsoeapi_fns = "procured_balancing_capacity",
+    call_args = list(
+      eic = "10YCZ-CEPS-----N",
+      period_start = "2026-12-10",
+      period_end = "2026-12-11"
+    )
+  )
+)
+
+
+testthat::test_that(
+  desc = paste(
+    "tool_balancing fills in the default process_type, keeps an explicit one",
+    "and uses a distinct cache prefix per type"
+  ),
+  code = {
+    seen <- list()
+    prefixes <- character()
+    run <- \(type, process_type = NULL) {
+      .with_imp_bindings(
+        bindings = list(
+          procured_balancing_capacity = \(..., process_type) {
+            seen[["procured"]] <<- process_type
+            data.frame(x = 1L)
+          },
+          rr_and_frr_actual_capacity = \(..., process_type) {
+            seen[["rr_frr"]] <<- process_type
+            data.frame(x = 1L)
+          },
+          netted_volumes_per_border = \(..., process_type) {
+            seen[["border"]] <<- process_type
+            data.frame(x = 1L)
+          }
+        ),
+        expr = testthat::with_mocked_bindings(
+          safe_to_cache = \(df, prefix, ...) {
+            force(df)
+            prefixes <<- c(prefixes, prefix)
+            "csv"
+          },
+          .package = "entsoeapi.mcp",
+          entsoeapi.mcp:::tool_balancing(
+            eic = "10YCZ-CEPS-----N",
+            eic_in = "10YBE----------2",
+            eic_out = "10YFR-RTE------C",
+            period_start = "2026-12-10",
+            period_end = "2026-12-11",
+            type = type,
+            process_type = process_type
+          )
+        )
+      )
+    }
+    run(type = "procured_capacity")
+    run(type = "rr_frr_capacity")
+    run(type = "border_volumes", process_type = "A51")
+    testthat::expect_identical(
+      object = seen,
+      expected = list(procured = "A51", rr_frr = "A56", border = "A51")
+    )
+    testthat::expect_identical(
+      object = prefixes,
+      expected = c(
+        "balancing_procured_capacity", "balancing_rr_frr_capacity",
+        "balancing_border_volumes"
+      )
+    )
+  }
+)
+
+
+testthat::test_that(
+  desc = paste(
+    "tool_balancing maps eic_in / eic_out to the acquiring / connecting area",
+    "of netted_volumes_per_border"
+  ),
+  code = {
+    got <- NULL
+    .with_imp_bindings(
+      bindings = list(
+        netted_volumes_per_border = \(acquiring_eic, connecting_eic, ...) {
+          got <<- c(acquiring_eic, connecting_eic)
+          data.frame(x = 1L)
+        }
+      ),
+      expr = testthat::with_mocked_bindings(
+        safe_to_cache = \(df, ...) {
+          force(df)
+          "csv"
+        },
+        .package = "entsoeapi.mcp",
+        entsoeapi.mcp:::tool_balancing(
+          eic_in = "10YBE----------2",
+          eic_out = "10YFR-RTE------C",
+          period_start = "2026-12-10",
+          period_end = "2026-12-11",
+          type = "border_volumes"
+        )
+      )
+    )
+    testthat::expect_identical(
+      object = got, expected = c("10YBE----------2", "10YFR-RTE------C")
+    )
+  }
+)
+
+
+testthat::test_that(
+  desc = "tool_balancing errors with an informative message on an unknown type",
+  code = {
+    testthat::expect_error(
+      object = entsoeapi.mcp:::tool_balancing(
+        eic = "10YCZ-CEPS-----N",
+        period_start = "2026-12-10",
+        period_end = "2026-12-11",
+        type = "elastic_demands"
+      ),
+      regexp = "Unknown type"
+    )
+  }
+)
+
+
+testthat::test_that(
+  desc = paste(
+    "tool_balancing passes rr_frr_sharing its own A51 default, the area eic",
+    "and eic_in / eic_out as the acquiring / connecting area"
+  ),
+  code = {
+    seen <- NULL
+    .with_imp_bindings(
+      bindings = list(
+        sharing_of_rr_and_frr_capacity = \(
+          eic, process_type, eic_acquiring, eic_connecting, ...
+        ) {
+          seen <<- c(eic, process_type, eic_acquiring, eic_connecting)
+          data.frame(x = 1L)
+        }
+      ),
+      expr = testthat::with_mocked_bindings(
+        safe_to_cache = \(df, ...) {
+          force(df)
+          "csv"
+        },
+        .package = "entsoeapi.mcp",
+        entsoeapi.mcp:::tool_balancing(
+          eic = "10YAT-APG------L",
+          eic_in = "10YCB-GERMANY--8",
+          eic_out = "10YAT-APG------L",
+          period_start = "2025-01-01",
+          period_end = "2025-12-31",
+          type = "rr_frr_sharing"
+        )
+      )
+    )
+    testthat::expect_identical(
+      object = seen,
+      expected = c(
+        "10YAT-APG------L", "A51", "10YCB-GERMANY--8", "10YAT-APG------L"
+      )
+    )
+  }
+)
+
+
+testthat::test_that(
+  desc = paste(
+    "tool_balancing defaults bid_availability to business_type C46 and passes",
+    "an explicit business_type to activated_prices and bid_availability"
+  ),
+  code = {
+    seen <- list()
+    run <- \(type, business_type = NULL) {
+      .with_imp_bindings(
+        bindings = list(
+          changes_to_bid_availability = \(..., business_type) {
+            seen <<- c(seen, list(business_type))
+            data.frame(x = 1L)
+          },
+          activated_balancing_prices = \(..., business_type) {
+            seen <<- c(seen, list(business_type))
+            data.frame(x = 1L)
+          }
+        ),
+        expr = testthat::with_mocked_bindings(
+          safe_to_cache = \(df, ...) {
+            force(df)
+            "csv"
+          },
+          .package = "entsoeapi.mcp",
+          entsoeapi.mcp:::tool_balancing(
+            eic = "10YCZ-CEPS-----N",
+            period_start = "2026-12-10",
+            period_end = "2026-12-11",
+            type = type,
+            business_type = business_type
+          )
+        )
+      )
+    }
+    run(type = "bid_availability")
+    run(type = "bid_availability", business_type = "C41")
+    run(type = "activated_prices")
+    run(type = "activated_prices", business_type = "A96")
+    testthat::expect_identical(
+      object = seen, expected = list("C46", "C41", NULL, "A96")
+    )
+  }
+)
+
+
+# ── tool_export_table ────────────────────────────────────────────────────────
+
+testthat::test_that(
+  desc = "tool_export_table passes its arguments on to db_export()",
+  code = {
+    captured <- NULL
+    testthat::local_mocked_bindings(
+      db_export = \(...) {
+        captured <<- list(...)
+        "# exported: x.csv"
+      },
+      .package = "entsoeapi.mcp"
+    )
+    out <- entsoeapi.mcp:::tool_export_table(
+      file_name = "x", table = "t1", format = "parquet", overwrite = TRUE
+    )
+    testthat::expect_identical(object = out, expected = "# exported: x.csv")
+    testthat::expect_identical(object = captured$table, expected = "t1")
+    testthat::expect_null(object = captured$sql)
+    testthat::expect_identical(object = captured$format, expected = "parquet")
+    testthat::expect_identical(object = captured$file_name, expected = "x")
+    testthat::expect_true(object = captured$overwrite)
+
+    entsoeapi.mcp:::tool_export_table(file_name = "y", sql = "SELECT 1")
+    testthat::expect_identical(object = captured$format, expected = "csv")
+    testthat::expect_false(object = captured$overwrite)
+  }
+)

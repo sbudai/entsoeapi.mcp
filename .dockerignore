@@ -4,6 +4,9 @@
 .claude
 .positai
 .opencode
+AGENTS.md
+CLAUDE.md
+CLAUDE.local.md
 .Rproj.user
 .Rhistory
 .RData

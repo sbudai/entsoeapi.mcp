@@ -88,7 +88,7 @@ testthat::test_that(
   code = {
     .clear_db()
     df <- data.frame(
-      ts    = as.POSIXct(c("2024-01-01", "2024-01-02"), tz = "CET"),
+      ts    = as.POSIXct(c("2024-01-01", "2024-01-02"), tz = "Europe/Brussels"),
       value = c(10.0, 20.0)
     )
     env <- entsoeapi.mcp:::db_store(
@@ -106,7 +106,7 @@ testthat::test_that(
   code = {
     .clear_db()
     df <- data.frame(
-      ts    = as.POSIXct(c("2024-01-01", "2024-01-02"), tz = "CET"),
+      ts    = as.POSIXct(c("2024-01-01", "2024-01-02"), tz = "Europe/Brussels"),
       value = c(42L, 84L)
     )
     env <- entsoeapi.mcp:::db_store(
@@ -128,7 +128,7 @@ testthat::test_that(
   code = {
     .clear_db()
     df <- data.frame(
-      ts    = as.POSIXct(c("2024-01-01 00:00:00"), tz = "CET"),
+      ts    = as.POSIXct(c("2024-01-01 00:00:00"), tz = "Europe/Brussels"),
       value = 1.0
     )
     env <- entsoeapi.mcp:::db_store(
@@ -149,7 +149,7 @@ testthat::test_that(
   code = {
     .clear_db()
     df <- data.frame(
-      dt_start = as.POSIXct(c("2024-01-01"), tz = "CET"),
+      dt_start = as.POSIXct(c("2024-01-01"), tz = "Europe/Brussels"),
       value    = 1.0
     )
     env <- entsoeapi.mcp:::db_store(
@@ -460,7 +460,10 @@ testthat::test_that(
   code = {
     .clear_db()
     df <- data.frame(
-      ts = as.POSIXct(c("2024-01-01", "2024-01-02", "2024-01-03"), tz = "CET"),
+      ts = as.POSIXct(
+        c("2024-01-01", "2024-01-02", "2024-01-03"),
+        tz = "Europe/Brussels"
+      ),
       value = c(10.0, 20.0, 30.0),
       sequence = c(1L, 2L, 1L)
     )
@@ -543,7 +546,10 @@ testthat::test_that(
   code = {
     .clear_db()
     df <- data.frame(
-      ts       = as.POSIXct(c("2024-01-01", "2024-01-02"), tz = "CET"),
+      ts       = as.POSIXct(
+        c("2024-01-01", "2024-01-02"),
+        tz = "Europe/Brussels"
+      ),
       value    = c(1.0, 2.0),
       junk_col = c("X", "X") # constant; not in keep_pattern → dropped
     )
@@ -733,5 +739,205 @@ testthat::test_that(
       regexp = "7"
     )
     DBI::dbExecute(conn = con, statement = "DROP TABLE tmp_t")
+  }
+)
+
+
+# ── db_export() ──────────────────────────────────────────────────────────────
+
+# Helper: one small cached table and an empty export folder per test (under
+# tempdir(), which R removes at the end of the session)
+.export_fixture <- function() {
+  .clear_db()
+  DBI::dbWriteTable(
+    conn = entsoeapi.mcp:::db_con(),
+    name = "prices_abc123",
+    value = data.frame(
+      ts_point_dt_start_cet = as.POSIXct(
+        x = "2025-01-01 00:00",
+        tz = "Europe/Brussels"
+      ) + 0:3 * 3600,
+      ts_point_price_amount = c(80.5, NA, 75, 90.25),
+      zone = c("DE-LU", "DE-LU", "it's", "FR")
+    )
+  )
+  dir <- tempfile(pattern = "export-")
+  dir.create(path = dir)
+  dir
+}
+
+testthat::test_that(
+  desc = "db_export() writes a cached table as CSV and returns no rows",
+  code = {
+    dir <- .export_fixture()
+    out <- entsoeapi.mcp:::db_export(
+      table = "prices_abc123", file_name = "prices", export_dir = dir
+    )
+    testthat::expect_match(object = out, regexp = "# exported: prices.csv")
+    testthat::expect_match(object = out, regexp = "# rows: 4")
+    testthat::expect_match(object = out, regexp = "# columns: 3")
+    testthat::expect_no_match(object = out, regexp = "80.5")
+    back <- utils::read.csv(file = file.path(dir, "prices.csv"))
+    testthat::expect_identical(object = nrow(back), expected = 4L)
+    testthat::expect_identical(object = back$zone[3L], expected = "it's")
+    testthat::expect_true(object = is.na(back$ts_point_price_amount[2L]))
+  }
+)
+
+testthat::test_that(
+  desc = "db_export() writes a query result as Parquet",
+  code = {
+    dir <- .export_fixture()
+    out <- entsoeapi.mcp:::db_export(
+      sql = paste(
+        "SELECT zone, ts_point_price_amount FROM prices_abc123",
+        "WHERE zone = 'DE-LU'"
+      ),
+      format = "parquet",
+      file_name = "de_lu.parquet",
+      export_dir = dir
+    )
+    testthat::expect_match(object = out, regexp = "# exported: de_lu.parquet")
+    testthat::expect_match(object = out, regexp = "# rows: 2")
+    con <- DBI::dbConnect(drv = duckdb::duckdb())
+    back <- DBI::dbGetQuery(
+      conn = con,
+      statement = sprintf(
+        "SELECT * FROM read_parquet('%s')", file.path(dir, "de_lu.parquet")
+      )
+    )
+    DBI::dbDisconnect(conn = con, shutdown = TRUE)
+    testthat::expect_identical(object = nrow(back), expected = 2L)
+    testthat::expect_named(
+      object = back,
+      expected = c("zone", "ts_point_price_amount")
+    )
+  }
+)
+
+testthat::test_that(
+  desc = "db_export() refuses unsafe or mismatched file names",
+  code = {
+    dir <- .export_fixture()
+    for (bad in c("../x", "sub/x", ".hidden", "a b", "", "x;rm")) {
+      testthat::expect_match(
+        object = entsoeapi.mcp:::db_export(
+          table = "prices_abc123", file_name = bad, export_dir = dir
+        ),
+        regexp = "^# error: file_name must be a plain file name"
+      )
+    }
+    testthat::expect_match(
+      object = entsoeapi.mcp:::db_export(
+        table = "prices_abc123", file_name = "x.parquet", export_dir = dir
+      ),
+      regexp = "ends in .parquet but format is 'csv'"
+    )
+    testthat::expect_length(object = list.files(path = dir), n = 0L)
+  }
+)
+
+testthat::test_that(
+  desc = "db_export() needs exactly one of table and sql, and a known format",
+  code = {
+    dir <- .export_fixture()
+    testthat::expect_match(
+      object = entsoeapi.mcp:::db_export(file_name = "x", export_dir = dir),
+      regexp = "give either table or sql"
+    )
+    testthat::expect_match(
+      object = entsoeapi.mcp:::db_export(
+        table = "prices_abc123", sql = "SELECT 1", file_name = "x",
+        export_dir = dir
+      ),
+      regexp = "give either table or sql"
+    )
+    testthat::expect_match(
+      object = entsoeapi.mcp:::db_export(
+        table = "prices_abc123", format = "xlsx", file_name = "x",
+        export_dir = dir
+      ),
+      regexp = "format must be 'csv' or 'parquet'"
+    )
+  }
+)
+
+testthat::test_that(
+  desc = "db_export() reports unknown tables and SQL errors",
+  code = {
+    dir <- .export_fixture()
+    testthat::expect_match(
+      object = entsoeapi.mcp:::db_export(
+        table = "nope", file_name = "x", export_dir = dir
+      ),
+      regexp = "table 'nope' not found"
+    )
+    testthat::expect_match(
+      object = entsoeapi.mcp:::db_export(
+        sql = "SELECT * FROM nope", file_name = "x", export_dir = dir
+      ),
+      regexp = "^# error: .*nope"
+    )
+  }
+)
+
+testthat::test_that(
+  desc = "db_export() does not overwrite unless asked",
+  code = {
+    dir <- .export_fixture()
+    args <- list(table = "prices_abc123", file_name = "p", export_dir = dir)
+    testthat::expect_match(
+      object = do.call(entsoeapi.mcp:::db_export, args),
+      regexp = "# exported"
+    )
+    testthat::expect_match(
+      object = do.call(entsoeapi.mcp:::db_export, args),
+      regexp = "p.csv already exists"
+    )
+    testthat::expect_match(
+      object = do.call(
+        entsoeapi.mcp:::db_export, c(args, list(overwrite = TRUE))
+      ),
+      regexp = "# exported"
+    )
+  }
+)
+
+testthat::test_that(
+  desc = "db_export() explains a missing or unset export folder",
+  code = {
+    .export_fixture()
+    testthat::expect_match(
+      object = entsoeapi.mcp:::db_export(
+        table = "prices_abc123", file_name = "x", export_dir = ""
+      ),
+      regexp = "export is not set up"
+    )
+    testthat::expect_match(
+      object = entsoeapi.mcp:::db_export(
+        table = "prices_abc123", file_name = "x",
+        export_dir = file.path(tempdir(), "no-such-folder-x7")
+      ),
+      regexp = "does not exist"
+    )
+  }
+)
+
+testthat::test_that(
+  desc = "export leaves the sql_query sandbox closed",
+  code = {
+    dir <- .export_fixture()
+    entsoeapi.mcp:::db_export(
+      table = "prices_abc123", file_name = "p", export_dir = dir
+    )
+    out <- entsoeapi.mcp:::db_query(
+      sql = sprintf("COPY prices_abc123 TO '%s'", file.path(dir, "q.csv"))
+    )
+    testthat::expect_match(object = out, regexp = "^# error: Permission Error")
+    out <- entsoeapi.mcp:::db_query(
+      sql = sprintf("SELECT * FROM read_csv('%s')", file.path(dir, "p.csv"))
+    )
+    testthat::expect_match(object = out, regexp = "^# error: Permission Error")
+    testthat::expect_false(object = file.exists(file.path(dir, "q.csv")))
   }
 )

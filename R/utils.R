@@ -1,4 +1,4 @@
-#' Parse a date string to a CET-timezone POSIXct
+#' Parse a date string to a Europe/Brussels POSIXct
 #'
 #' An unparseable value raises an error naming the argument and the expected
 #' format, so the LLM can correct the call. Without it, `ymd()` quietly
@@ -8,7 +8,8 @@
 #' @param ts A date string in `"YYYY-MM-DD"` format, or a `POSIXct` object
 #'   (passed through unchanged).
 #' @param tz Time zone string passed to `lubridate::ymd()`; defaults to
-#'   `"CET"`.
+#'   `"Europe/Brussels"` (CET/CEST). The legacy `"CET"` zone is missing on
+#'   newer systems (e.g. Ubuntu 26.04), where R silently falls back to UTC.
 #' @param arg Name used in the error message; defaults to the variable
 #'   passed as `ts` (e.g. `period_start`).
 #'
@@ -19,7 +20,7 @@
 #' @noRd
 parse_date <- function(
   ts,
-  tz = "CET",
+  tz = "Europe/Brussels",
   arg = if (is.name(substitute(ts))) deparse(substitute(ts)) else "date"
 ) {
   if (inherits(x = ts, what = "POSIXct")) return(ts)

@@ -34,10 +34,10 @@
 
 - [ ] `docker build -t sbudai/entsoeapi.mcp:latest -t sbudai/entsoeapi.mcp:vX.Y.Z .` — builds without errors
 - [ ] Smoke-test the image responds to an MCP `initialize` request using CLI:\
-  `(echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"test","version":"0"}}}'; sleep 10) | docker run --rm -i -e ENTSOE_PAT=test sbudai/entsoeapi.mcp:latest`\
+  `(echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"0"}}}'; sleep 10) | docker run --rm -i -e ENTSOE_PAT=test sbudai/entsoeapi.mcp:latest`\
   — expect one JSON line with `"result"`; the `sleep` keeps stdin open, since the server exits on EOF before answering
 - [ ] Smoke-test the image lists every tool in reply to an MCP `tools/list` request, i.e. each tool serializes to MCP JSON:\
-  `(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"test","version":"0"}}}' '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}'; sleep 10) | docker run --rm -i -e ENTSOE_PAT=test sbudai/entsoeapi.mcp:latest | jq -c 'select(.id == 2) | .result.tools | map(.name) | {listed: length, unique: (unique | length)}'`\
+  `(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"0"}}}' '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}'; sleep 10) | docker run --rm -i -e ENTSOE_PAT=test sbudai/entsoeapi.mcp:latest | jq -c 'select(.id == 2) | .result.tools | map(.name) | {listed: length, unique: (unique | length)}'`\
   — expect `listed` and `unique` both equal to the number of tools in the package:\
   `docker run --rm sbudai/entsoeapi.mcp:latest Rscript -e 'cat(length(entsoeapi.mcp:::all_tools()), "\n")'`
 - [ ] Exercise at least one live tool call end-to-end from Claude Desktop against the new image with a real `ENTSOE_PAT`

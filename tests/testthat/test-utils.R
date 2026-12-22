@@ -1,5 +1,5 @@
 testthat::test_that(
-  desc = "parse_date() converts YYYY-MM-DD strings to CET POSIXct",
+  desc = "parse_date() converts YYYY-MM-DD strings to Europe/Brussels POSIXct",
   code = {
     result <- entsoeapi.mcp:::parse_date(ts = "2024-03-15")
     expect_s3_class(result, "POSIXct")
@@ -9,7 +9,7 @@ testthat::test_that(
     )
     testthat::expect_equal(
       object = attr(x = result, which = "tzone"),
-      expected = "CET"
+      expected = "Europe/Brussels"
     )
   }
 )
@@ -43,7 +43,10 @@ testthat::test_that(
   desc = "slim_ts() drops columns where all non-NA values are identical",
   code = {
     df <- data.frame(
-      datetime  = as.POSIXct(x = c("2024-01-01", "2024-01-02"), tz = "CET"),
+      datetime  = as.POSIXct(
+        x = c("2024-01-01", "2024-01-02"),
+        tz = "Europe/Brussels"
+      ),
       value     = c(100, 200),
       unit      = c("MW", "MW"), # constant — will be dropped
       # constant, but 'name' matches keep_pattern

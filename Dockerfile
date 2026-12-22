@@ -108,11 +108,14 @@ FROM ubuntu:noble
 # /home/mcp/.cache to keep it across containers.
 # ENTSOEAPI_MCP_IDLE_TIMEOUT: seconds without any MCP server process after
 # which the shared container (entsoeapi-mcp-idle) stops itself.
+# ENTSOEAPI_MCP_EXPORT_DIR: where export_table writes CSV/Parquet files;
+# mount a folder of the host on it to receive them (not created otherwise).
 ENV LANG=C.UTF-8 \
     TZ=Etc/UTC \
     R_UNZIPCMD=internal \
     ENTSOEAPI_CACHE_DIR=/home/mcp/.cache/entsoeapi \
-    ENTSOEAPI_MCP_IDLE_TIMEOUT=600
+    ENTSOEAPI_MCP_IDLE_TIMEOUT=600 \
+    ENTSOEAPI_MCP_EXPORT_DIR=/home/mcp/export
 
 COPY --from=builder /runtime-deps.txt /tmp/runtime-deps.txt
 RUN apt-get update \
@@ -142,8 +145,15 @@ RUN Rscript -e ' \
         setequal(served_names, vapply(defined, function(x) x@name, "")) \
       )'
 
-# Drop root: a dedicated non-privileged user, with a home for the EIC cache
-RUN useradd --system --create-home --shell /usr/sbin/nologin mcp \
+# Drop root: a dedicated non-privileged user (uid/gid 999, which the README's
+# export setup refers to), with a home for the EIC cache. The export folder
+# is deliberately not created: it exists only when the user mounts one, so
+# export_table never writes into the container, where files would be lost.
+# The home stays readable (755) for a server started with --user (Docker on
+# Linux, to write to a mounted export folder), which then reaches the mount.
+RUN useradd --system --uid 999 --user-group --create-home \
+      --shell /usr/sbin/nologin mcp \
+ && chmod 755 /home/mcp \
  && mkdir -p "$ENTSOEAPI_CACHE_DIR" \
  && chown -R mcp:mcp /home/mcp/.cache
 
