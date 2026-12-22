@@ -4,9 +4,9 @@ editor_options:
     wrap: 80
 ---
 
-# entsoeapi.mcp (development version)
+# entsoeapi.mcp 0.7.0
 
-## entsoeapi 1.3.2
+## entsoeapi 1.3.2 and 1.3.3
 
 - **New `balancing` tool**, one tool with a `type` argument so the tool list
   sent with every request grows by one. Per area (`eic`):
@@ -21,15 +21,24 @@ editor_options:
   `eic_out` connecting): `border_volumes` (IF 3.10 / 3.16 / 3.17) and
   `border_capacity_limit` (IF 4.3 / 4.4). Series that need a reserve type
   default to the most published one (aFRR, FRR or imbalance netting).
-- **Requires entsoeapi \>= 1.3.2**, which keeps the activation price, the
-  secondary bid quantity and the market product type in the tidy output, and
-  sends the domain parameters the API expects for
+- **Requires entsoeapi \>= 1.3.3**. Version 1.3.2 keeps the activation
+  price, the secondary bid quantity and the market product type in the tidy
+  output, and sends the domain parameters the API expects for
   `changes_to_bid_availability()` and `sharing_of_rr_and_frr_capacity()`.
+  Version 1.3.3 retries busy API answers (HTTP 503, 527, 599) and timed-out
+  requests up to 3 times; see the bug fixes below for its EIC cache fix.
 - `elastic_demands()` and `allocation_of_cross_zonal_balancing_cap()` are not
   wrapped: they returned no data for any area or border tried.
 
 ## Bug fixes
 
+- **No more `argument "subset" is missing` errors** after a failed download
+  of an EIC name table (entsoeapi 1.3.3). entsoeapi used to cache the failed
+  download as if it were the table, and because this server keeps that cache
+  on disk, every tool that adds area names (e.g. `energy_prices` for DE-LU)
+  failed with this error for up to a day, also after restarts. A failure is
+  no longer cached, and when the names cannot be downloaded the data still
+  comes back, with empty `*_name` columns.
 - **Dates are parsed in `Europe/Brussels`** instead of the legacy `CET` zone,
   as entsoeapi 1.3.2 does. Newer systems such as Ubuntu 26.04 no longer ship
   `CET`, and R then silently uses UTC, which shifts every requested period by
