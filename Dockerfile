@@ -149,13 +149,19 @@ RUN Rscript -e ' \
 # export setup refers to), with a home for the EIC cache. The export folder
 # is deliberately not created: it exists only when the user mounts one, so
 # export_table never writes into the container, where files would be lost.
-# The home stays readable (755) for a server started with --user (Docker on
-# Linux, to write to a mounted export folder), which then reaches the mount.
+# A server started with --user (Docker Engine on Linux, to write to a mounted
+# export folder as the host user) runs under another uid: the home stays
+# readable (755) so it reaches the mounts, and the cache folders are writable
+# for any uid (777). A new named volume on /home/mcp/.cache copies these
+# permissions, so the disk cache works under either user. No sticky bit:
+# cachem replaces and prunes entries by rename and unlink, which must also
+# work on files another uid wrote. Nothing else runs in the container.
 RUN useradd --system --uid 999 --user-group --create-home \
       --shell /usr/sbin/nologin mcp \
  && chmod 755 /home/mcp \
  && mkdir -p "$ENTSOEAPI_CACHE_DIR" \
- && chown -R mcp:mcp /home/mcp/.cache
+ && chown -R mcp:mcp /home/mcp/.cache \
+ && chmod 777 /home/mcp/.cache "$ENTSOEAPI_CACHE_DIR"
 
 # Keeps the shared container alive while MCP sessions run in it
 COPY --chmod=755 docker/entsoeapi-mcp-idle /usr/local/bin/entsoeapi-mcp-idle

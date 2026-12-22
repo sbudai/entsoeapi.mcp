@@ -2,6 +2,34 @@ url: https://sbudai.github.io/entsoeapi.mcp/
 template:
   bootstrap: 5
   bootswatch: cyborg
+  includes:
+    # pkgdown writes ```mermaid blocks as <pre class="mermaid"><code>, which
+    # GitHub draws but a plain page shows as code. Load Mermaid (pinned, with
+    # its SRI hash) and draw those blocks in the dark theme of the site.
+    in_header: |
+      <script defer src="https://cdn.jsdelivr.net/npm/mermaid@12.4.1/dist/mermaid.min.js"
+        integrity="sha384-z0cuOi4jvuyyFKlaE/uufTDT1IuX+FasUgwIYWcQpTQbzihEruzZs4waB7YMxREO"
+        crossorigin="anonymous"></script>
+      <style>
+        pre.mermaid { background: transparent; border: 0; overflow-x: auto; }
+      </style>
+      <script>
+        document.addEventListener("DOMContentLoaded", function () {
+          if (!window.mermaid) return;
+          // Mermaid parses the element's HTML: keep only the diagram text,
+          // without pkgdown's <code> wrapper
+          document.querySelectorAll("pre.mermaid").forEach(function (el) {
+            el.textContent = el.textContent;
+          });
+          // natural size, scrolling sideways on narrow screens, so the
+          // labels stay readable
+          mermaid.initialize({
+            startOnLoad: false, theme: "dark",
+            flowchart: { useMaxWidth: false }
+          });
+          mermaid.run({ querySelector: "pre.mermaid" });
+        });
+      </script>
 code:
   width: 120
 navbar:
@@ -20,7 +48,7 @@ navbar:
       href: articles/tools.html
 reference:
   - title: Server
-    desc: Start the MCP server. The 29 tools it exposes are listed under Tools.
+    desc: Start the MCP server. The 32 tools it exposes are listed under Tools.
     contents:
       - run
 articles:
