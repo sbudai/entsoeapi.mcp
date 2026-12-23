@@ -512,7 +512,9 @@ testthat::test_that(
       regexp = "ts_classification_sequence_position: ",
       fixed = TRUE
     )
-    testthat::expect_match(object = env, regexp = "ts_mrid: ", fixed = TRUE)
+    # ts_mrid only mirrors the sequence position here, so filtering on the
+    # position is enough and ts_mrid is not listed
+    testthat::expect_no_match(object = env, regexp = "ts_mrid: ", fixed = TRUE)
     testthat::expect_match(
       object = env,
       regexp = paste0(
@@ -521,6 +523,90 @@ testthat::test_that(
       ),
       fixed = TRUE
     )
+  }
+)
+
+testthat::test_that(
+  desc = paste(
+    "db_store() does not list a ts_mrid that only changes from day to day",
+    "(filtering on one id would keep a single day)"
+  ),
+  code = {
+    .clear_db()
+    # shape of a real two-day DE-LU price table (2026-10-24/25): positions
+    # 1 and 2 run side by side, ts_mrid is 1-2 on day one and 3-4 on day two
+    t <- as.POSIXct(
+      c("2026-10-23 22:00", "2026-10-23 22:15",
+        "2026-10-24 22:00", "2026-10-24 22:15"),
+      tz = "UTC"
+    )
+    df <- data.frame(
+      ts_mrid = c(1, 1, 3, 3, 2, 2, 4, 4),
+      ts_point_dt_start = rep(t, 2L),
+      ts_point_price_amount = c(34.2, 25.5, 30.1, 28.0, 40.0, 38.0, 35.5, 33.0),
+      ts_classification_sequence_position = rep(c(2, 1), each = 4L)
+    )
+    env <- entsoeapi.mcp:::db_store(
+      df        = df,
+      prefix    = "ms_days_test",
+      args_list = list(seed = "multi-series-days")
+    )
+    testthat::expect_match(
+      object = env,
+      regexp = "ts_classification_sequence_position: 1, 2",
+      fixed = TRUE
+    )
+    testthat::expect_no_match(object = env, regexp = "ts_mrid: ", fixed = TRUE)
+  }
+)
+
+testthat::test_that(
+  desc = paste(
+    "db_store() lists ts_mrid when the same series repeats under two ids",
+    "at the same timestamps"
+  ),
+  code = {
+    .clear_db()
+    t <- as.POSIXct(c("2026-10-23 22:00", "2026-10-23 22:15"), tz = "UTC")
+    df <- data.frame(
+      ts_mrid = c(1, 1, 2, 2),
+      ts_point_dt_start = rep(t, 2L),
+      ts_point_price_amount = c(34.2, 25.5, 34.2, 25.5),
+      ts_classification_sequence_position = 1
+    )
+    env <- entsoeapi.mcp:::db_store(
+      df        = df,
+      prefix    = "ms_dup_test",
+      args_list = list(seed = "multi-series-dup")
+    )
+    testthat::expect_match(object = env, regexp = "ts_mrid: 1, 2", fixed = TRUE)
+    testthat::expect_no_match(
+      object = env,
+      regexp = "ts_classification_sequence_position:",
+      fixed = TRUE
+    )
+  }
+)
+
+testthat::test_that(
+  desc = paste(
+    "db_store() does not warn about a column that only changes over time"
+  ),
+  code = {
+    .clear_db()
+    df <- data.frame(
+      ts_point_dt_start = as.POSIXct(
+        c("2026-10-23 22:00", "2026-10-24 22:00"), tz = "UTC"
+      ),
+      ts_point_quantity = c(1, 2),
+      ts_business_type = c("A96", "A97")
+    )
+    env <- entsoeapi.mcp:::db_store(
+      df        = df,
+      prefix    = "ms_time_test",
+      args_list = list(seed = "multi-series-time")
+    )
+    testthat::expect_no_match(object = env, regexp = "WARNING: multiple series")
   }
 )
 
@@ -776,6 +862,8 @@ testthat::test_that(
     testthat::expect_match(object = out, regexp = "# exported: prices.csv")
     testthat::expect_match(object = out, regexp = "# rows: 4")
     testthat::expect_match(object = out, regexp = "# columns: 3")
+    # a small file is reported in bytes or KB, not as "0.00 MB"
+    testthat::expect_match(object = out, regexp = "# size: [0-9.]+ (bytes|KB)")
     testthat::expect_no_match(object = out, regexp = "80.5")
     back <- utils::read.csv(file = file.path(dir, "prices.csv"))
     testthat::expect_identical(object = nrow(back), expected = 4L)

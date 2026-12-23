@@ -215,16 +215,21 @@ db_table_name <- function(prefix, args_list) {
 #'
 #' ENTSO-E auction documents commonly ship more than one `TimeSeries` per
 #' response (e.g. day-ahead prices: classification sequence 1 = the SDAC
-#' price, sequence 2 = a second auction, often at another resolution; the
-#' same series can also repeat under a different `ts_mrid`). After
-#' `slim_ts()` constant-column pruning, columns that survive *and* have > 1
-#' distinct value are a strong signal that the cached table contains several
-#' series stacked together. The LLM needs to
-#' know this so it filters explicitly before aggregating.
+#' price, sequence 2 = a second price series). The LLM needs to know this so
+#' it filters explicitly before aggregating.
 #'
-#' We probe a small, hand-picked candidate list (cheap `intersect()` against
-#' actual column names) and `LIMIT 10` the DISTINCT scan so the check stays
-#' O(1) regardless of table size.
+#' A candidate column is reported only when it really separates series that
+#' run side by side: several of its values occur at the *same* point
+#' timestamp, beyond what the columns already reported explain. A column
+#' that merely changes over time is not reported. That matters for
+#' `ts_mrid`, which ENTSO-E numbers per document: a multi-day price table has
+#' new ids every day, and filtering on one of them would silently keep a
+#' single day. `ts_mrid` is therefore checked last, given the other reported
+#' columns. Tables without a point timestamp fall back to "more than one
+#' distinct value".
+#'
+#' The candidates are a small, hand-picked list (cheap `intersect()` against
+#' the actual column names); the listed values are capped at 10.
 #'
 #' @param con A live DuckDB connection, as returned by `db_con()`.
 #' @param table Character scalar; the DuckDB table name to inspect.
@@ -237,21 +242,25 @@ db_table_name <- function(prefix, args_list) {
 #' @noRd
 .detect_multi_series <- function(con, table) {
   cols <- dbListFields(conn = con, name = table)  # nolint: object_usage_linter
-  # entsoeapi's tidy output names them ts_classification_sequence_position,
-  # ts_mrid and ts_resolution; the short names are kept for other shapes
+  # entsoeapi's tidy output names them ts_classification_sequence_position
+  # and ts_mrid; the short names are kept for other shapes. ts_mrid comes
+  # last: it is judged given the columns reported before it.
   candidates <- c(
-    "ts_classification_sequence_position", "ts_mrid", "ts_resolution",
+    "ts_classification_sequence_position", "ts_resolution",
     "sequence", "time_series_mrid", "auction_type",
     "business_type", "process_type", "ts_business_type",
-    "ts_curve_type", "constraint_ts_business_type"
+    "ts_curve_type", "constraint_ts_business_type", "ts_mrid"
   )
   cols_to_check <- intersect(x = candidates, y = cols)
   if (length(cols_to_check) == 0L) return(character(0L))
 
+  q <- \(x) dbQuoteIdentifier(conn = con, x = x)  # nolint: object_usage_linter
+  qtab <- q(table)
+  time_col <- intersect(x = "ts_point_dt_start", y = cols)
+  reported <- character(0L)
   out <- character(0L)
   for (col in cols_to_check) {
-    qcol <- dbQuoteIdentifier(conn = con, x = col)  # nolint: object_usage_linter
-    qtab <- dbQuoteIdentifier(conn = con, x = table)  # nolint: object_usage_linter
+    qcol <- q(col)
     vals <- dbGetQuery(  # nolint: object_usage_linter
       conn = con,
       statement = sprintf(
@@ -262,15 +271,32 @@ db_table_name <- function(prefix, args_list) {
         qcol, qtab, qcol
       )
     )$v
-    if (length(vals) > 1L) {
-      out <- c(
-        out,
-        sprintf(
-          fmt = "#   %s: %s     (filter explicitly; do not assume one)",
-          col, paste(vals, collapse = ", ")
-        )
+    if (length(vals) < 2L) next
+    if (length(time_col) == 1L) {
+      group_by <- paste(
+        vapply(X = c(time_col, reported), FUN = q, FUN.VALUE = ""),
+        collapse = ", "
       )
+      side_by_side <- nrow(dbGetQuery(  # nolint: object_usage_linter
+        conn = con,
+        statement = sprintf(
+          fmt = paste(
+            "SELECT 1 FROM %s WHERE %s IS NOT NULL GROUP BY %s",
+            "HAVING COUNT(DISTINCT %s) > 1 LIMIT 1"
+          ),
+          qtab, qcol, group_by, qcol
+        )
+      )) > 0L
+      if (!side_by_side) next
     }
+    reported <- c(reported, col)
+    out <- c(
+      out,
+      sprintf(
+        fmt = "#   %s: %s     (filter explicitly; do not assume one)",
+        col, paste(vals, collapse = ", ")
+      )
+    )
   }
   out
 }
@@ -736,7 +762,15 @@ db_export <- function(
     return(err(conditionMessage(c = written)))
   }
 
-  size_mb <- file.size(path) / 1024^2
+  size <- file.size(path)
+  # a few KB would show as "0.00 MB"
+  size_text <- if (size < 1024) {
+    sprintf("%d bytes", as.integer(size))
+  } else if (size < 1024^2) {
+    sprintf("%.1f KB", size / 1024)
+  } else {
+    sprintf("%.2f MB", size / 1024^2)
+  }
   paste(
     paste0("# exported: ", file_name),
     paste0("# folder: ", folder$dir),
@@ -745,7 +779,7 @@ db_export <- function(
     paste0(
       "# columns: ", ncol(df), " (", paste(names(df), collapse = ", "), ")"
     ),
-    sprintf("# size: %.2f MB", size_mb),
+    paste0("# size: ", size_text),
     paste(
       "# The rows are in the file, not in this result. Tell the user the",
       "file name; it is in the folder they mounted for exports."

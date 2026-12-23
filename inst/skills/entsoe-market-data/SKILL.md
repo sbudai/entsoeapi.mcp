@@ -118,12 +118,16 @@ Each tool's own description lists its remaining codes and options.
 
 - **Several series in one table.** Price documents often hold more than one
   series. `ts_classification_sequence_position` 1 is the SDAC day-ahead
-  price; 2 is a second auction, often at another resolution
-  (`ts_resolution`). The same series can also repeat under a different
-  `ts_mrid`, which doubles counts and sums. When the envelope warns about
-  multiple series, filter on the columns it names (e.g.
-  `WHERE ts_classification_sequence_position = 1 AND ts_mrid = 2`) or ask
-  the user which series they mean before computing statistics.
+  price; 2 is a second price series. When the envelope warns about multiple
+  series, filter on the columns it names (e.g.
+  `WHERE ts_classification_sequence_position = 1`) or ask the user which
+  series they mean before computing statistics. The warning lists only
+  columns whose values run side by side at the same timestamps. Filter on
+  `ts_mrid` only when it is listed: ENTSO-E numbers it per document, so in a
+  multi-day table it usually changes every day, and one id keeps one day.
+- **End date is exclusive.** Data runs up to 00:00 of `period_end`, so pass
+  the day after the last day wanted: 1-7 January is
+  `period_start = "2025-01-01", period_end = "2025-01-08"`.
 - **Wrong area type.** Prices requested with a control-area EIC, or load with
   a bidding-zone EIC, come back empty or misleading. Go back to step 1.
 - **`(no data)`** means ENTSO-E published nothing for that area and period;
