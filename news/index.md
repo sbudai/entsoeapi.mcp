@@ -1,5 +1,34 @@
 # Changelog
 
+## entsoeapi.mcp 0.7.2
+
+Found by testing 0.7.1 live against real ENTSO-E data.
+
+### Bug fixes
+
+- **The “multiple series” warning no longer suggests filtering on a
+  `ts_mrid` that only changes from day to day.** ENTSO-E numbers
+  `ts_mrid` per document, so a two-day price table has ids 1-2 on the
+  first day and 3-4 on the second; the warning listed it, and the
+  `energy_prices` description advised `ts_mrid = <one id>`, which
+  silently kept one day. A column is now listed only when several of its
+  values occur at the same timestamp, beyond what the columns listed
+  before it explain. Prices list only
+  `ts_classification_sequence_position`; the area control error no
+  longer gets a warning; repeated series and side-by-side bids still
+  list `ts_mrid`.
+- **The end date is documented as exclusive.** Data runs up to 00:00 of
+  `period_end`, but the tools said only “End date”, so a model passing
+  the last day asked for missed it. Every `period_end`, the server
+  instructions and the skill now say to pass the day after the last day
+  wanted.
+- The `energy_prices` description no longer refers to a `ts_resolution`
+  column, which the cached tables do not have.
+- The server instructions note that on the last Sunday of October the
+  local hour 02:00 occurs twice, to be told apart by the UTC column.
+- `export_table` reports small files in bytes or KB instead of “0.00
+  MB”.
+
 ## entsoeapi.mcp 0.7.1
 
 ### Bug fixes

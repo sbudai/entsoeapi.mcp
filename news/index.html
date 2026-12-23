@@ -25,7 +25,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">entsoeapi.mcp</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.2</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -48,9 +48,24 @@
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Changelog</h1>
-      <small>Source: <a href="https://github.com/sbudai/entsoeapi.mcp/blob/v0.7.1/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
+      <small>Source: <a href="https://github.com/sbudai/entsoeapi.mcp/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.7.2" id="entsoeapimcp-072">entsoeapi.mcp 0.7.2<a class="anchor" aria-label="anchor" href="#entsoeapimcp-072"></a></h2>
+<p>Found by testing 0.7.1 live against real ENTSO-E data.</p>
+<div class="section level3">
+<h3 id="bug-fixes-0-7-2">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-0-7-2"></a></h3>
+<ul><li>
+<strong>The “multiple series” warning no longer suggests filtering on a <code>ts_mrid</code> that only changes from day to day.</strong> ENTSO-E numbers <code>ts_mrid</code> per document, so a two-day price table has ids 1-2 on the first day and 3-4 on the second; the warning listed it, and the <code>energy_prices</code> description advised <code>ts_mrid = &lt;one id&gt;</code>, which silently kept one day. A column is now listed only when several of its values occur at the same timestamp, beyond what the columns listed before it explain. Prices list only <code>ts_classification_sequence_position</code>; the area control error no longer gets a warning; repeated series and side-by-side bids still list <code>ts_mrid</code>.</li>
+<li>
+<strong>The end date is documented as exclusive.</strong> Data runs up to 00:00 of <code>period_end</code>, but the tools said only “End date”, so a model passing the last day asked for missed it. Every <code>period_end</code>, the server instructions and the skill now say to pass the day after the last day wanted.</li>
+<li>The <code>energy_prices</code> description no longer refers to a <code>ts_resolution</code> column, which the cached tables do not have.</li>
+<li>The server instructions note that on the last Sunday of October the local hour 02:00 occurs twice, to be told apart by the UTC column.</li>
+<li>
+<code>export_table</code> reports small files in bytes or KB instead of “0.00 MB”.</li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.7.1" id="entsoeapimcp-071">entsoeapi.mcp 0.7.1<a class="anchor" aria-label="anchor" href="#entsoeapimcp-071"></a></h2>
 <div class="section level3">

@@ -90,7 +90,7 @@ API limit. type: ‘actual’ (6.1.A, default), ‘day_ahead’ (6.1.B),
 |----|----|----|
 | `eic` | yes | EIC code of the bidding zone, e.g. ‘10Y1001A1001A83F’ for Germany. |
 | `period_start` | yes | Start date YYYY-MM-DD (CET). Keep to 1-7 days - data is at 15-min to 1-hour resolution, capped at 100 rows. |
-| `period_end` | yes | End date YYYY-MM-DD (CET). |
+| `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
 | `type` | no | Load series: ‘actual’ (default), ‘day_ahead’, ‘week_ahead’, ‘month_ahead’, ‘year_ahead’, ‘margin’. |
 
 ## Generation
@@ -117,7 +117,7 @@ and ‘per_unit’ are paginated daily.
 |----|----|----|
 | `eic` | yes | EIC code of the bidding zone or control area. |
 | `period_start` | yes | Start date YYYY-MM-DD (CET). Keep to 1-7 days - data is at 15-min to 1-hour resolution, capped at 100 rows. |
-| `period_end` | yes | End date YYYY-MM-DD (CET). |
+| `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
 | `type` | no | Generation series: ‘actual’ (default), ‘wind_solar’, ‘day_ahead’, ‘per_unit’, ‘storage’. |
 | `gen_type` | no | Optional ENTSO-E production type code, e.g. ‘B01’ Biomass, ‘B16’ Solar. Used with ‘actual’ and ‘per_unit’. |
 | `process_type` | no | Only with ‘wind_solar’: ‘A01’ day-ahead forecast (default), ‘A40’ intraday forecast, ‘A18’ current (latest intraday) forecast. |
@@ -154,18 +154,17 @@ Technical: day-ahead or intraday market clearing prices (12.1.D). Max
 Intraday. Use area_eic() to find the EIC code. NOTE: ENTSO-E often
 publishes several TimeSeries per price document, stacked in the cached
 table. Column ts_classification_sequence_position tells them apart: 1 =
-the SDAC day-ahead price, 2 = a second auction, often at another
-resolution (ts_resolution PT15M vs PT60M). The same series can also
-repeat under a different ts_mrid. When the envelope WARNING lists these
-columns, filter before computing statistics (e.g. WHERE
-ts_classification_sequence_position = 1 AND ts_mrid = ), or ask the user
-which series they meant.
+the SDAC day-ahead price, 2 = a second price series. Filter on it before
+computing statistics (e.g. WHERE ts_classification_sequence_position =
+1), or ask the user which series they meant. Filter on ts_mrid only when
+the envelope WARNING lists it: ENTSO-E numbers it per document, so it
+usually changes from day to day.
 
 | Argument | Required | Description |
 |----|----|----|
 | `eic` | yes | EIC code of the bidding zone. |
 | `period_start` | yes | Start date in YYYY-MM-DD format (CET). Keep ranges to 1-7 days where possible - data is at 15-min to 1-hour resolution and results are capped at 100 rows. |
-| `period_end` | yes | End date YYYY-MM-DD (CET). |
+| `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
 | `contract_type` | no | Contract type: ‘A01’ for Day ahead (default), ‘A07’ for Intraday. |
 
 ### `intraday_prices`
@@ -178,16 +177,15 @@ intraday contract type. Prefer 1-3 day date ranges (results capped at
 100 rows). Max 1-year API limit. NOTE: ENTSO-E can publish several
 TimeSeries per price document, stacked in the cached table. When the
 envelope WARNING lists columns such as
-ts_classification_sequence_position, ts_mrid or ts_resolution, filter on
-them before computing statistics (e.g. WHERE
-ts_classification_sequence_position = 1), or ask the user which series
-they meant.
+ts_classification_sequence_position, filter on them before computing
+statistics (e.g. WHERE ts_classification_sequence_position = 1), or ask
+the user which series they meant.
 
 | Argument | Required | Description |
 |----|----|----|
 | `eic` | yes | EIC code of the bidding zone. |
 | `period_start` | yes | Start date in YYYY-MM-DD format (CET). Keep ranges to 1-7 days where possible - data is at 15-min to 1-hour resolution and results are capped at 100 rows. |
-| `period_end` | yes | End date YYYY-MM-DD (CET). |
+| `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
 
 ### `net_transfer_capacities`
 
@@ -205,7 +203,7 @@ EIC codes for both zones.
 | `eic_in` | yes | EIC code of the importing bidding zone. |
 | `eic_out` | yes | EIC code of the exporting bidding zone. |
 | `period_start` | yes | Start date in YYYY-MM-DD format (CET). Keep ranges to 1-7 days where possible - data is at 15-min to 1-hour resolution and results are capped at 100 rows. |
-| `period_end` | yes | End date YYYY-MM-DD (CET). |
+| `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
 | `contract_type` | no | Contract type: ‘A02’ Day ahead (default), ‘A03’ Intraday, ‘A04’ Week ahead. |
 
 ### `day_ahead_commercial_sched`
@@ -223,7 +221,7 @@ area_eic() to find EIC codes.
 | `eic_in` | yes | EIC code of the importing bidding zone. |
 | `eic_out` | yes | EIC code of the exporting bidding zone. |
 | `period_start` | yes | Start date in YYYY-MM-DD format (CET). Keep ranges to 1-7 days where possible - data is at 15-min to 1-hour resolution and results are capped at 100 rows. |
-| `period_end` | yes | End date YYYY-MM-DD (CET). |
+| `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
 
 ### `explicit_offered_transfer_capacities`
 
@@ -240,7 +238,7 @@ at 100 rows). contract_type: ‘A01’ = Day ahead (default).
 | `eic_in` | yes | EIC code of the importing bidding zone. |
 | `eic_out` | yes | EIC code of the exporting bidding zone. |
 | `period_start` | yes | Start date in YYYY-MM-DD format (CET). Keep ranges to 1-7 days where possible - data is at 15-min to 1-hour resolution and results are capped at 100 rows. |
-| `period_end` | yes | End date YYYY-MM-DD (CET). |
+| `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
 | `contract_type` | no | Contract type, default ‘A01’ (Day ahead). |
 
 ### `flow_based_allocations`
@@ -257,7 +255,7 @@ ahead (default), ‘A32’ = Intraday.
 |----|----|----|
 | `eic` | yes | EIC code of the bidding zone (CWE/Core region). |
 | `period_start` | yes | Start date in YYYY-MM-DD format (CET). Keep ranges to 1-7 days where possible - data is at 15-min to 1-hour resolution and results are capped at 100 rows. |
-| `period_end` | yes | End date YYYY-MM-DD (CET). |
+| `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
 | `process_type` | no | Process type: ‘A43’ Day ahead (default), ‘A32’ Intraday. |
 
 ### `congestion_income`
@@ -273,7 +271,7 @@ Day ahead (default).
 |----|----|----|
 | `eic` | yes | EIC code of the bidding zone. |
 | `period_start` | yes | Start date in YYYY-MM-DD format (CET). Keep ranges to 1-7 days where possible - data is at 15-min to 1-hour resolution and results are capped at 100 rows. |
-| `period_end` | yes | End date YYYY-MM-DD (CET). |
+| `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
 | `contract_type` | no | Contract type, default ‘A01’ (Day ahead). |
 
 ### `allocated_transfer_capacities_3rd_countries`
@@ -292,7 +290,7 @@ capped at 100 rows). auction_category: ‘A01’ Annual, ‘A02’ Monthly,
 | `eic_in` | yes | EIC code of the importing bidding zone. |
 | `eic_out` | yes | EIC code of the exporting bidding zone. |
 | `period_start` | yes | Start date in YYYY-MM-DD format (CET). Keep ranges to 1-7 days where possible - data is at 15-min to 1-hour resolution and results are capped at 100 rows. |
-| `period_end` | yes | End date YYYY-MM-DD (CET). |
+| `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
 | `contract_type` | no | Contract type, default ‘A01’ (Day ahead). |
 | `auction_category` | no | Auction category: ‘A01’ Annual, ‘A02’ Monthly, ‘A03’ Weekly, ‘A04’ Daily (default). |
 
@@ -313,7 +311,7 @@ limit. Use area_eic() to find EIC codes.
 | `eic_in` | yes | EIC code of the importing bidding zone. |
 | `eic_out` | yes | EIC code of the exporting bidding zone. |
 | `period_start` | yes | Start date in YYYY-MM-DD format (CET). Keep ranges to 1-7 days where possible - data is at 15-min to 1-hour resolution and results are capped at 100 rows. |
-| `period_end` | yes | End date YYYY-MM-DD (CET). |
+| `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
 
 ### `total_commercial_sched`
 
@@ -329,7 +327,7 @@ capped at 100 rows). Max 1-year API limit.
 | `eic_in` | yes | EIC code of the importing bidding zone. |
 | `eic_out` | yes | EIC code of the exporting bidding zone. |
 | `period_start` | yes | Start date in YYYY-MM-DD format (CET). Keep ranges to 1-7 days where possible - data is at 15-min to 1-hour resolution and results are capped at 100 rows. |
-| `period_end` | yes | End date YYYY-MM-DD (CET). |
+| `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
 
 ### `net_positions`
 
@@ -345,7 +343,7 @@ ahead (default), ‘A07’ = Intraday.
 |----|----|----|
 | `eic` | yes | EIC code of the bidding zone. |
 | `period_start` | yes | Start date in YYYY-MM-DD format (CET). Keep ranges to 1-7 days where possible - data is at 15-min to 1-hour resolution and results are capped at 100 rows. |
-| `period_end` | yes | End date YYYY-MM-DD (CET). |
+| `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
 | `contract_type` | no | Contract type: ‘A01’ Day ahead (default), ‘A07’ Intraday. |
 
 ### `forecasted_transfer_capacities`
@@ -364,7 +362,7 @@ capacity.
 | `eic_in` | yes | EIC code of the importing bidding zone. |
 | `eic_out` | yes | EIC code of the exporting bidding zone. |
 | `period_start` | yes | Start date in YYYY-MM-DD format (CET). Keep ranges to 1-7 days where possible - data is at 15-min to 1-hour resolution and results are capped at 100 rows. |
-| `period_end` | yes | End date YYYY-MM-DD (CET). |
+| `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
 | `market_agreement_type` | no | Market agreement type: ‘A01’ Day ahead (default), ‘A02’ Total capacity. |
 
 ## Congestion management
@@ -394,7 +392,7 @@ for that area/border and period.
 |----|----|----|
 | `eic` | no | EIC code of the control area, e.g. ‘10YDE-EON——1’ for TenneT DE or ‘10YNL———-L’ for the Netherlands. Used with ‘redispatching_internal’ and ‘costs’. |
 | `period_start` | yes | Start date YYYY-MM-DD (CET). Keep to 1-3 days for the 15-min types; use months to a year for ‘costs’. |
-| `period_end` | yes | End date YYYY-MM-DD (CET). |
+| `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
 | `type` | no | Series: ‘redispatching_internal’ (default), ‘redispatching_cross_border’, ‘countertrading’, ‘costs’. |
 | `eic_in` | no | EIC code of the in area. Used with ‘redispatching_cross_border’ and ‘countertrading’. |
 | `eic_out` | no | EIC code of the out area. Used with ‘redispatching_cross_border’ and ‘countertrading’. |
@@ -419,7 +417,7 @@ both).
 |----|----|----|
 | `eic` | yes | EIC code of the bidding zone or control area. |
 | `period_start` | yes | Start date in YYYY-MM-DD format (CET). Keep ranges to 1-7 days where possible - data is at 15-min to 1-hour resolution and results are capped at 100 rows. |
-| `period_end` | yes | End date YYYY-MM-DD (CET). |
+| `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
 | `doc_status` | no | Document status filter: ‘A05’ active, ‘A09’ cancelled, ‘A13’ withdrawn. |
 | `event_nature` | no | Event nature: ‘A53’ planned maintenance, ‘A54’ unplanned outage. |
 
@@ -438,7 +436,7 @@ event_nature: ‘A53’ planned, ‘A54’ unplanned.
 |----|----|----|
 | `eic` | yes | EIC code of the bidding zone or control area. |
 | `period_start` | yes | Start date in YYYY-MM-DD format (CET). Keep ranges to 1-7 days where possible - data is at 15-min to 1-hour resolution and results are capped at 100 rows. |
-| `period_end` | yes | End date YYYY-MM-DD (CET). |
+| `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
 | `doc_status` | no | Document status filter: ‘A05’ active, ‘A09’ cancelled, ‘A13’ withdrawn. |
 | `event_nature` | no | Event nature: ‘A53’ planned maintenance, ‘A54’ unplanned outage. |
 
@@ -459,7 +457,7 @@ event_nature: ‘A53’ planned, ‘A54’ unplanned.
 | `eic_in` | yes | EIC code of the importing side of the affected border. |
 | `eic_out` | yes | EIC code of the exporting side of the affected border. |
 | `period_start` | yes | Start date in YYYY-MM-DD format (CET). Keep ranges to 1-7 days where possible - data is at 15-min to 1-hour resolution and results are capped at 100 rows. |
-| `period_end` | yes | End date YYYY-MM-DD (CET). |
+| `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
 | `doc_status` | no | Document status filter: ‘A05’ active, ‘A09’ cancelled, ‘A13’ withdrawn. |
 | `event_nature` | no | Event nature: ‘A53’ planned maintenance, ‘A54’ unplanned outage. |
 
@@ -478,7 +476,7 @@ imbalance prices (17.1.D). Prefer 1-3 day date ranges (results capped at
 |----|----|----|
 | `eic` | yes | EIC code of the scheduling/control area. |
 | `period_start` | yes | Start date in YYYY-MM-DD format (CET). Keep ranges to 1-7 days where possible - data is at 15-min to 1-hour resolution and results are capped at 100 rows. |
-| `period_end` | yes | End date YYYY-MM-DD (CET). |
+| `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
 
 ### `imbalance_volumes`
 
@@ -493,7 +491,7 @@ NOT generate synthetic volume values. Technical: imbalance volumes
 |----|----|----|
 | `eic` | yes | EIC code of the scheduling/control area. |
 | `period_start` | yes | Start date in YYYY-MM-DD format (CET). Keep ranges to 1-7 days where possible - data is at 15-min to 1-hour resolution and results are capped at 100 rows. |
-| `period_end` | yes | End date YYYY-MM-DD (CET). |
+| `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
 
 ### `contracted_reserves`
 
@@ -513,7 +511,7 @@ process_type (optional): ‘A46’ FCR, ‘A47’ mFRR, ‘A51’ aFRR, ‘A52�
 | `eic` | yes | EIC code of the scheduling/control area. |
 | `market_agreement_type` | yes | Required. Agreement type: ‘A01’ Daily, ‘A02’ Weekly, ‘A03’ Monthly, ‘A04’ Yearly, ‘A06’ Long-term, ‘A13’ Intraday. |
 | `period_start` | yes | Start date in YYYY-MM-DD format (CET). Keep ranges to 1-7 days where possible - data is at 15-min to 1-hour resolution and results are capped at 100 rows. |
-| `period_end` | yes | End date YYYY-MM-DD (CET). |
+| `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
 | `process_type` | no | Optional reserve type: ‘A46’ FCR, ‘A47’ mFRR, ‘A51’ aFRR, ‘A52’ RR. |
 
 ### `balancing`
@@ -568,7 +566,7 @@ try a neighbouring area or another process_type.
 | Argument | Required | Description |
 |----|----|----|
 | `period_start` | yes | Start date YYYY-MM-DD (CET). Keep to 1 day for the volume types and 1-7 days for ‘procured_capacity’, ‘activated_prices’, ‘current_state’, ‘aggregated_bids’ and ‘bid_availability’; use months to a year for ‘financial’, ‘fcr_total’, ‘fcr_shares’, ‘rr_frr_capacity’ and ‘rr_frr_sharing’. |
-| `period_end` | yes | End date YYYY-MM-DD (CET). |
+| `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
 | `type` | no | Series: ‘procured_capacity’ (default), ‘activated_prices’, ‘current_state’, ‘aggregated_bids’, ‘financial’, ‘fcr_total’, ‘fcr_shares’, ‘rr_frr_capacity’, ‘rr_frr_sharing’, ‘bid_availability’, ‘netted_volumes’, ‘exchanged_volumes’, ‘border_volumes’, ‘border_capacity_limit’. |
 | `eic` | no | EIC code of the control area, LFC block or synchronous area, e.g. ‘10YCZ-CEPS—–N’, ‘10YAT-APG——L’. Used with every type except ‘border_volumes’ and ‘border_capacity_limit’. |
 | `eic_in` | no | EIC code of the in / acquiring area. Used with ‘border_volumes’, ‘border_capacity_limit’ and (optional) ‘rr_frr_sharing’. |
