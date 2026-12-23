@@ -171,6 +171,21 @@ jobs:
           docker run --rm "$IMAGE_REF" id
           [ "$(docker run --rm "$IMAGE_REF" id -un)" = mcp ]
 
+      # The README's export setup for Docker Engine on Linux runs the server
+      # with --user (the host uid): on a fresh cache volume it must still use
+      # the disk cache, not fall back silently to memory (fixed in 0.7.1)
+      - name: Check disk cache works under another uid
+        env:
+          IMAGE_REF: ${{ env.IMAGE }}:${{ steps.tag.outputs.tag }}
+        run: |
+          docker volume create ci-cache-user > /dev/null
+          trap 'docker volume rm ci-cache-user > /dev/null' EXIT
+          docker run --rm --user 1000:1000 \
+            -v ci-cache-user:/home/mcp/.cache "$IMAGE_REF" Rscript -e '
+              d <- asNamespace("entsoeapi.mcp")$use_eic_disk_cache()
+              cat("disk cache:", format(d), "\n")
+              stopifnot(identical(d, Sys.getenv("ENTSOEAPI_CACHE_DIR")))'
+
       # The shared-container mode of the README: a session served through
       # docker exec answers, and the container stops itself once idle
       - name: Smoke test shared container
