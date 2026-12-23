@@ -1,3 +1,17 @@
+#' Description of every `period_end` argument.
+#'
+#' entsoeapi requests up to 00:00 of the end date, so the end date itself is
+#' not included; a model passing the last day the user asked for would miss
+#' it.
+#'
+#' @noRd
+period_end_desc <- paste(
+  "End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day,",
+  "so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7",
+  "January)."
+)
+
+
 # ============================================================
 # EIC Lookup Tools (no date params)
 # ============================================================
@@ -277,7 +291,7 @@ tool_load <- tool(
         "1-hour resolution, capped at 100 rows."
       )
     ),
-    period_end = type_string("End date YYYY-MM-DD (CET)."),
+    period_end = type_string(description = period_end_desc),
     type = type_string(
       description = paste(
         "Load series: 'actual' (default), 'day_ahead', 'week_ahead',",
@@ -354,7 +368,7 @@ tool_gen_time_series <- tool(
         "1-hour resolution, capped at 100 rows."
       )
     ),
-    period_end = type_string("End date YYYY-MM-DD (CET)."),
+    period_end = type_string(description = period_end_desc),
     type = type_string(
       description = paste(
         "Generation series: 'actual' (default), 'wind_solar', 'day_ahead',",
@@ -465,12 +479,11 @@ tool_energy_prices <- tool(
     "NOTE: ENTSO-E often publishes several TimeSeries per price document,",
     "stacked in the cached table. Column",
     "ts_classification_sequence_position tells them apart: 1 = the SDAC",
-    "day-ahead price, 2 = a second auction, often at another resolution",
-    "(ts_resolution PT15M vs PT60M). The same series can also repeat under",
-    "a different ts_mrid. When the envelope WARNING lists these columns,",
-    "filter before computing statistics (e.g. WHERE",
-    "ts_classification_sequence_position = 1 AND ts_mrid = <one id>), or",
-    "ask the user which series they meant."
+    "day-ahead price, 2 = a second price series. Filter on it before",
+    "computing statistics (e.g. WHERE ts_classification_sequence_position =",
+    "1), or ask the user which series they meant. Filter on ts_mrid only",
+    "when the envelope WARNING lists it: ENTSO-E numbers it per document,",
+    "so it usually changes from day to day."
   ),
   arguments = list(
     eic = type_string(description = "EIC code of the bidding zone."),
@@ -482,7 +495,7 @@ tool_energy_prices <- tool(
       )
     ),
     period_end = type_string(
-      description = "End date YYYY-MM-DD (CET)."
+      description = period_end_desc
     ),
     contract_type = type_string(
       description = paste(
@@ -519,8 +532,8 @@ tool_intraday_prices <- tool(
     "date ranges (results capped at 100 rows). Max 1-year API limit.",
     "NOTE: ENTSO-E can publish several TimeSeries per price document,",
     "stacked in the cached table. When the envelope WARNING lists columns",
-    "such as ts_classification_sequence_position, ts_mrid or ts_resolution,",
-    "filter on them before computing statistics (e.g. WHERE",
+    "such as ts_classification_sequence_position, filter on them before",
+    "computing statistics (e.g. WHERE",
     "ts_classification_sequence_position = 1), or ask the user which series",
     "they meant."
   ),
@@ -534,7 +547,7 @@ tool_intraday_prices <- tool(
       )
     ),
     period_end = type_string(
-      description = "End date YYYY-MM-DD (CET)."
+      description = period_end_desc
     )
   )
 )
@@ -585,7 +598,7 @@ tool_net_transfer_capacities <- tool(
       )
     ),
     period_end = type_string(
-      description = "End date YYYY-MM-DD (CET)."
+      description = period_end_desc
     ),
     contract_type = type_string(
       description = paste(
@@ -640,7 +653,7 @@ tool_day_ahead_commercial_sched <- tool(  # nolint: object_length_linter
       )
     ),
     period_end = type_string(
-      description = "End date YYYY-MM-DD (CET)."
+      description = period_end_desc
     )
   )
 )
@@ -691,7 +704,7 @@ tool_explicit_offered_transfer_capacities <- tool( # nolint: object_length_linte
       )
     ),
     period_end = type_string(
-      description = "End date YYYY-MM-DD (CET)."
+      description = period_end_desc
     ),
     contract_type = type_string(
       description = "Contract type, default 'A01' (Day ahead).",
@@ -740,7 +753,7 @@ tool_flow_based_allocations <- tool(
       )
     ),
     period_end = type_string(
-      description = "End date YYYY-MM-DD (CET)."
+      description = period_end_desc
     ),
     process_type = type_string(
       description = "Process type: 'A43' Day ahead (default), 'A32' Intraday.",
@@ -786,7 +799,7 @@ tool_congestion_income <- tool(
       )
     ),
     period_end = type_string(
-      description = "End date YYYY-MM-DD (CET)."
+      description = period_end_desc
     ),
     contract_type = type_string(
       description = "Contract type, default 'A01' (Day ahead).",
@@ -871,7 +884,7 @@ tool_congestion_management <- tool(
         "use months to a year for 'costs'."
       )
     ),
-    period_end = type_string("End date YYYY-MM-DD (CET)."),
+    period_end = type_string(description = period_end_desc),
     type = type_string(
       description = paste(
         "Series: 'redispatching_internal' (default),",
@@ -951,7 +964,7 @@ tool_allocated_transfer_capacities_3rd_countries <- tool(  # nolint: object_leng
       )
     ),
     period_end = type_string(
-      description = "End date YYYY-MM-DD (CET)."
+      description = period_end_desc
     ),
     contract_type = type_string(
       description = "Contract type, default 'A01' (Day ahead).",
@@ -1015,7 +1028,7 @@ tool_cross_border_physical_flows <- tool( # nolint: object_length_linter
       )
     ),
     period_end = type_string(
-      description = "End date YYYY-MM-DD (CET)."
+      description = period_end_desc
     )
   )
 )
@@ -1063,7 +1076,7 @@ tool_total_commercial_sched <- tool(
       )
     ),
     period_end = type_string(
-      description = "End date YYYY-MM-DD (CET)."
+      description = period_end_desc
     )
   )
 )
@@ -1106,7 +1119,7 @@ tool_net_positions <- tool(
       )
     ),
     period_end = type_string(
-      description = "End date YYYY-MM-DD (CET)."
+      description = period_end_desc
     ),
     contract_type = type_string(
       description = "Contract type: 'A01' Day ahead (default), 'A07' Intraday.",
@@ -1163,7 +1176,7 @@ tool_forecasted_transfer_capacities <- tool( # nolint: object_length_linter
       )
     ),
     period_end = type_string(
-      description = "End date YYYY-MM-DD (CET)."
+      description = period_end_desc
     ),
     market_agreement_type = type_string(
       description = paste(
@@ -1225,7 +1238,7 @@ tool_outages_gen_units <- tool(
       )
     ),
     period_end = type_string(
-      description = "End date YYYY-MM-DD (CET)."
+      description = period_end_desc
     ),
     doc_status = type_string(
       description = paste(
@@ -1287,7 +1300,7 @@ tool_outages_prod_units <- tool(
       )
     ),
     period_end = type_string(
-      description = "End date YYYY-MM-DD (CET)."
+      description = period_end_desc
     ),
     doc_status = type_string(
       description = paste(
@@ -1354,7 +1367,7 @@ tool_outages_transmission_grid <- tool(
       )
     ),
     period_end = type_string(
-      description = "End date YYYY-MM-DD (CET)."
+      description = period_end_desc
     ),
     doc_status = type_string(
       description = paste(
@@ -1411,7 +1424,7 @@ tool_imbalance_prices <- tool(
         "capped at 100 rows."
       )
     ),
-    period_end = type_string(description = "End date YYYY-MM-DD (CET).")
+    period_end = type_string(description = period_end_desc)
   )
 )
 
@@ -1449,7 +1462,7 @@ tool_imbalance_volumes <- tool(
         "capped at 100 rows."
       )
     ),
-    period_end = type_string(description = "End date YYYY-MM-DD (CET).")
+    period_end = type_string(description = period_end_desc)
   )
 )
 
@@ -1507,7 +1520,7 @@ tool_contracted_reserves <- tool(
         "capped at 100 rows."
       )
     ),
-    period_end = type_string(description = "End date YYYY-MM-DD (CET)."),
+    period_end = type_string(description = period_end_desc),
     process_type = type_string(
       description = paste(
         "Optional reserve type: 'A46' FCR, 'A47' mFRR, 'A51' aFRR, 'A52' RR."
@@ -1683,7 +1696,7 @@ tool_balancing <- tool(
         "'rr_frr_capacity' and 'rr_frr_sharing'."
       )
     ),
-    period_end = type_string(description = "End date YYYY-MM-DD (CET)."),
+    period_end = type_string(description = period_end_desc),
     type = type_string(
       description = paste(
         "Series: 'procured_capacity' (default), 'activated_prices',",

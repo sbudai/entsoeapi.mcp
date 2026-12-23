@@ -1527,3 +1527,24 @@ testthat::test_that(
     testthat::expect_false(object = captured$overwrite)
   }
 )
+
+
+testthat::test_that(
+  desc = "every period_end argument says the end date is exclusive",
+  code = {
+    ns <- asNamespace("entsoeapi.mcp")
+    tools <- ns$all_tools()
+    with_end <- Filter(
+      f = \(x) "period_end" %in% names(x@arguments@properties),
+      x = tools
+    )
+    testthat::expect_gt(object = length(with_end), expected = 10L)
+    for (t in with_end) {
+      testthat::expect_match(
+        object = t@arguments@properties$period_end@description,
+        regexp = "exclusive",
+        info = t@name
+      )
+    }
+  }
+)

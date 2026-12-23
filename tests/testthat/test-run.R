@@ -285,3 +285,15 @@ testthat::test_that(
     }
   }
 )
+
+testthat::test_that(
+  desc = paste(
+    "server_instructions explain the exclusive end date and the repeated",
+    "October hour"
+  ),
+  code = {
+    text <- entsoeapi.mcp:::server_instructions
+    testthat::expect_match(object = text, regexp = "end date is exclusive")
+    testthat::expect_match(object = text, regexp = "02:00 occurs twice")
+  }
+)
