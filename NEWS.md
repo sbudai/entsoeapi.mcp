@@ -4,6 +4,21 @@ editor_options:
     wrap: 80
 ---
 
+# entsoeapi.mcp 0.7.3
+
+## Bug fixes
+
+- **`get_news` no longer fails at the first timeout while the platform is
+  busy.** It now makes up to 3 tries on an HTTP 503, 527 or 599 answer, a
+  timeout or a lost connection, like the data tools; until now it retried
+  only a 503. The fix is in entsoeapi 1.3.4, which is now required.
+
+## Internal changes
+
+- The server instructions no longer patch a locked function inside mcptools;
+  the server runs on a private copy of the mcptools functions instead. Clients
+  see no difference. This removes the `unlockBinding()` note of `R CMD check`.
+
 # entsoeapi.mcp 0.7.2
 
 Found by testing 0.7.1 live against real ENTSO-E data.
