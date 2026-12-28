@@ -1826,7 +1826,7 @@ tool_export_table <- tool(
       description = paste(
         "DuckDB query whose result is exported, instead of table. Example:",
         "\"SELECT ts_point_dt_start_cet, ts_point_price_amount FROM",
-        "energy_prices_2c603b WHERE ts_classification_sequence_position",
+        "energy_prices_<hash> WHERE ts_classification_sequence_position",
         "= 1 ORDER BY 1\"."
       ),
       required = FALSE
