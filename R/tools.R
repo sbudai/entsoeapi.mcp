@@ -1500,8 +1500,8 @@ tool_contracted_reserves <- tool(
     "Technical: contracted balancing reserves (17.1.B). Prefer",
     "1-3 day date ranges (results capped at 100 rows). market_agreement_type",
     "(required): 'A01' Daily, 'A02' Weekly, 'A03' Monthly, 'A04' Yearly, 'A06'",
-    "Long-term, 'A13' Intraday. process_type (optional): 'A46' FCR, 'A47'",
-    "mFRR, 'A51' aFRR, 'A52' RR."
+    "Long-term, 'A13' Hourly. process_type (optional): 'A52' FCR, 'A51'",
+    "aFRR, 'A47' mFRR, 'A46' RR."
   ),
   arguments = list(
     eic = type_string(
@@ -1510,7 +1510,7 @@ tool_contracted_reserves <- tool(
     market_agreement_type = type_string(
       description = paste(
         "Required. Agreement type: 'A01' Daily, 'A02' Weekly, 'A03' Monthly,",
-        "'A04' Yearly, 'A06' Long-term, 'A13' Intraday."
+        "'A04' Yearly, 'A06' Long-term, 'A13' Hourly."
       )
     ),
     period_start = type_string(
@@ -1523,7 +1523,7 @@ tool_contracted_reserves <- tool(
     period_end = type_string(description = period_end_desc),
     process_type = type_string(
       description = paste(
-        "Optional reserve type: 'A46' FCR, 'A47' mFRR, 'A51' aFRR, 'A52' RR."
+        "Optional reserve type: 'A52' FCR, 'A51' aFRR, 'A47' mFRR, 'A46' RR."
       ),
       required = FALSE
     )

@@ -4,6 +4,15 @@ editor_options:
     wrap: 80
 ---
 
+# entsoeapi.mcp (development version)
+
+## Bug fixes
+
+- **`contracted_reserves` describes its codes correctly.** Its description had
+  FCR and RR the wrong way round, so a request for FCR could fetch replacement
+  reserves. `A52` is FCR and `A46` is RR; `A13` is an hourly agreement, not an
+  intraday one.
+
 # entsoeapi.mcp 0.7.3
 
 ## Bug fixes
