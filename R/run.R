@@ -25,8 +25,8 @@
 #' @export
 run <- function(session_tools = FALSE) {
   use_eic_disk_cache()
-  use_server_instructions()
-  mcp_server(  # nolint: object_usage_linter
+  server <- mcp_server_with_instructions()
+  server(
     tools = lapply(X = all_tools(), FUN = mute_stdout_tool),
     session_tools = session_tools
   ) |>
@@ -112,52 +112,64 @@ server_instructions <- paste(
 )
 
 
-#' Replace mcptools' generic server instructions with `server_instructions`.
+#' Build an `mcp_server()` that introduces itself as entsoeapi.mcp.
 #'
 #' mcptools (1.0.3) hardcodes "This provides information about a running R
 #' session." in its internal `capabilities()`, which builds the `initialize`
-#' reply, and `mcp_server()` offers no argument to change it. The function is
-#' swapped in mcptools' namespace for a wrapper that calls the original and
-#' only overrides `instructions` (when the negotiated protocol has it) and
-#' `serverInfo`. If a future mcptools drops `capabilities()`, nothing is
-#' patched and the server still starts.
+#' reply, and `mcp_server()` offers no argument to change it. This returns a
+#' private copy of `mcp_server()`: the mcptools functions are copied into a new
+#' environment on top of the mcptools namespace, where they call each other and
+#' a `capabilities()` that overrides only `instructions` (when the negotiated
+#' protocol has it) and `serverInfo`. The mcptools namespace itself is never
+#' modified; its state (the internal `the` environment) is shared. If a future
+#' mcptools drops `capabilities()`, the regular `mcp_server()` is returned, so
+#' the server still starts.
 #'
 #' @param instructions Text to send as the server instructions.
+#' @param ns The mcptools namespace.
 #'
-#' @return `TRUE` (invisibly) when the patch is in place, otherwise `FALSE`.
+#' @return A function with the arguments of `mcptools::mcp_server()`.
 #'
 #' @importFrom utils packageVersion
 #'
 #' @noRd
-use_server_instructions <- function(instructions = server_instructions) {
-  ns <- asNamespace("mcptools")
-  if (!exists(x = "capabilities", envir = ns, inherits = FALSE)) {
-    return(invisible(FALSE))
+mcp_server_with_instructions <- function(
+  instructions = server_instructions,
+  ns = asNamespace("mcptools")
+) {
+  original <- get0(
+    x = "capabilities",
+    envir = ns,
+    mode = "function",
+    inherits = FALSE
+  )
+  if (is.null(original)) return(mcp_server)
+
+  # copy every function, not just the ones between mcp_server() and
+  # capabilities(), so that a reorganised mcptools keeps working
+  private <- new.env(parent = ns)
+  fns <- Filter(
+    f = \(x) is.function(x) && identical(environment(x), ns),
+    x = as.list(x = ns, all.names = TRUE)
+  )
+  for (nm in names(fns)) {
+    fn <- fns[[nm]]
+    environment(fn) <- private
+    assign(x = nm, value = fn, envir = private)
   }
-  # keep the pristine function so repeated run() calls do not nest wrappers
-  if (is.null(.pkg_env$mcptools_capabilities)) {  # nolint: object_usage_linter
-    .pkg_env$mcptools_capabilities <- get(x = "capabilities", envir = ns)  # nolint: object_usage_linter
-  }
-  original <- .pkg_env$mcptools_capabilities  # nolint: object_usage_linter
-  if (!is.function(original)) return(invisible(FALSE))
 
   server_info <- list(
     name = "entsoeapi.mcp",
     version = as.character(packageVersion(pkg = "entsoeapi.mcp"))
   )
-  patched <- function(...) {
+  private$capabilities <- function(...) {
     res <- original(...)
     if (!is.list(res)) return(res)
     if (!is.null(res$instructions)) res$instructions <- instructions
     res$serverInfo <- server_info
     res
   }
-
-  locked <- bindingIsLocked(sym = "capabilities", env = ns)
-  if (locked) unlockBinding(sym = "capabilities", env = ns)
-  assign(x = "capabilities", value = patched, envir = ns)
-  if (locked) lockBinding(sym = "capabilities", env = ns)
-  invisible(TRUE)
+  private$mcp_server
 }
 
 

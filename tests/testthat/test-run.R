@@ -98,13 +98,13 @@ testthat::test_that(
   ),
   code = {
     captured <- NULL
+    fake_server <- \(tools, session_tools) {
+      captured <<- list(tools = tools, session_tools = session_tools)
+      invisible(NULL)
+    }
     testthat::with_mocked_bindings(
       use_eic_disk_cache = \(...) invisible(NULL),
-      use_server_instructions = \(...) invisible(TRUE),
-      mcp_server = \(tools, session_tools) {
-        captured <<- list(tools = tools, session_tools = session_tools)
-        invisible(NULL)
-      },
+      mcp_server_with_instructions = \(...) fake_server,
       .package = "entsoeapi.mcp",
       {
         run()
@@ -119,13 +119,13 @@ testthat::test_that(
   desc = "run() forwards session_tools = TRUE to mcp_server",
   code = {
     captured <- NULL
+    fake_server <- \(tools, session_tools) {
+      captured <<- list(tools = tools, session_tools = session_tools)
+      invisible(NULL)
+    }
     testthat::with_mocked_bindings(
       use_eic_disk_cache = \(...) invisible(NULL),
-      use_server_instructions = \(...) invisible(TRUE),
-      mcp_server = \(tools, session_tools) {
-        captured <<- list(tools = tools, session_tools = session_tools)
-        invisible(NULL)
-      },
+      mcp_server_with_instructions = \(...) fake_server,
       .package = "entsoeapi.mcp",
       {
         run(session_tools = TRUE)
@@ -139,13 +139,13 @@ testthat::test_that(
   desc = "run() wraps every tool with mute_stdout_tool()",
   code = {
     captured_tools <- NULL
+    fake_server <- \(tools, session_tools) {
+      captured_tools <<- tools
+      invisible(NULL)
+    }
     testthat::with_mocked_bindings(
       use_eic_disk_cache = \(...) invisible(NULL),
-      use_server_instructions = \(...) invisible(TRUE),
-      mcp_server = function(tools, session_tools) {
-        captured_tools <<- tools
-        invisible(NULL)
-      },
+      mcp_server_with_instructions = \(...) fake_server,
       .package = "entsoeapi.mcp",
       {
         run()
@@ -222,27 +222,37 @@ testthat::test_that(
   }
 )
 
-# test use_server_instructions()
-# Restores mcptools' original capabilities() after a test patched it.
-restore_capabilities <- function() {
-  original <- entsoeapi.mcp:::.pkg_env$mcptools_capabilities
-  if (is.null(original)) return(invisible(NULL))
-  ns <- asNamespace("mcptools")
-  locked <- bindingIsLocked(sym = "capabilities", env = ns)
-  if (locked) unlockBinding(sym = "capabilities", env = ns)
-  assign(x = "capabilities", value = original, envir = ns)
-  if (locked) lockBinding(sym = "capabilities", env = ns)
-  invisible(NULL)
+# test mcp_server_with_instructions()
+# The reply of `server` to an MCP initialize request. mcptools writes replies
+# to the process' stdout, bypassing R's connections, so the function doing that
+# is replaced in the server's private environment.
+initialize_reply <- function(server, protocol_version = "2025-06-18") {
+  request <- jsonlite::toJSON(
+    x = list(
+      jsonrpc = "2.0",
+      id = 1L,
+      method = "initialize",
+      params = list(protocolVersion = protocol_version)
+    ),
+    auto_unbox = TRUE
+  )
+  private <- environment(server)
+  private$cat_json <- \(x) private$test_reply <- x
+  private$handle_message_from_client(as.character(request))
+  private$test_reply$result
 }
 
 testthat::test_that(
-  desc = "use_server_instructions() replaces the initialize instructions",
+  desc = "mcp_server_with_instructions() customizes the initialize reply",
   code = {
-    on.exit(restore_capabilities(), add = TRUE)
-    testthat::expect_true(
-      object = entsoeapi.mcp:::use_server_instructions(instructions = "hello")
+    server <- entsoeapi.mcp:::mcp_server_with_instructions(
+      instructions = "hello"
     )
-    res <- mcptools:::capabilities()
+    testthat::expect_identical(
+      object = formals(server),
+      expected = formals(mcptools::mcp_server)
+    )
+    res <- initialize_reply(server = server)
     testthat::expect_identical(object = res$instructions, expected = "hello")
     testthat::expect_identical(
       object = res$serverInfo$name,
@@ -254,25 +264,48 @@ testthat::test_that(
 )
 
 testthat::test_that(
-  desc = "use_server_instructions() does not nest wrappers on repeated calls",
+  desc = "mcp_server_with_instructions() leaves mcptools itself untouched",
   code = {
-    on.exit(restore_capabilities(), add = TRUE)
-    entsoeapi.mcp:::use_server_instructions(instructions = "first")
-    entsoeapi.mcp:::use_server_instructions(instructions = "second")
-    testthat::expect_identical(
+    before <- as.list(x = asNamespace("mcptools"), all.names = TRUE)
+    server <- entsoeapi.mcp:::mcp_server_with_instructions(
+      instructions = "hello"
+    )
+    after <- as.list(x = asNamespace("mcptools"), all.names = TRUE)
+    testthat::expect_identical(object = after, expected = before)
+    testthat::expect_no_match(
       object = mcptools:::capabilities()$instructions,
-      expected = "second"
+      regexp = "hello"
+    )
+    # both use the same mcptools state
+    testthat::expect_identical(
+      object = get(x = "the", envir = environment(server)),
+      expected = mcptools:::the
     )
   }
 )
 
 testthat::test_that(
-  desc = "use_server_instructions() adds no instructions to old protocols",
+  desc = "mcp_server_with_instructions() adds none to old protocols",
   code = {
-    on.exit(restore_capabilities(), add = TRUE)
-    entsoeapi.mcp:::use_server_instructions(instructions = "hello")
-    res <- mcptools:::capabilities(protocol_version = "2024-11-05")
+    server <- entsoeapi.mcp:::mcp_server_with_instructions(
+      instructions = "hello"
+    )
+    res <- initialize_reply(server = server, protocol_version = "2024-11-05")
+    testthat::expect_identical(
+      object = res$protocolVersion,
+      expected = "2024-11-05"
+    )
     testthat::expect_null(object = res$instructions)
+  }
+)
+
+testthat::test_that(
+  desc = "mcp_server_with_instructions() falls back without capabilities()",
+  code = {
+    testthat::expect_identical(
+      object = entsoeapi.mcp:::mcp_server_with_instructions(ns = new.env()),
+      expected = mcptools::mcp_server
+    )
   }
 )
 
