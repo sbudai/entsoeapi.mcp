@@ -4,7 +4,7 @@ editor_options:
     wrap: 80
 ---
 
-# entsoeapi.mcp (development version)
+# entsoeapi.mcp 0.7.4
 
 ## Bug fixes
 
@@ -67,6 +67,29 @@ editor_options:
   with "EXPR must be a length 1 vector".
 
 - **`sql_query` prints list and struct columns**, e.g. as `[1, 2]`.
+
+The following fixes are in entsoeapi 1.3.6, which is now required:
+
+- **Points are no longer repeated for each reason of their series.** Sums came
+  out too high, e.g. in the redispatching data of `congestion_management`. All
+  the reasons are listed in one cell, separated by `" | "`.
+
+- **`ts_mrid` identifies one series in long results**, e.g. the procured
+  capacity of `balancing`. ENTSO-E numbers the series of every page of an answer
+  from 1 again, so one id stood for several series.
+
+- **The first calls of a day no longer fail.** Once the stored EIC codes were
+  more than a day old, calls failed with errors such as "argument is of length
+  zero" until one of the retries worked.
+
+- **Outages say when each capacity level starts**, in the new column
+  `ts_available_period_point_dt_start` (UTC). An outage with several levels
+  returned them without any time.
+
+- **The status of an outage is translated correctly**: `A09` is "Cancelled", not
+  "Finalised schedule".
+
+- **A period may start on 29 February.**
 
 # entsoeapi.mcp 0.7.3
 
