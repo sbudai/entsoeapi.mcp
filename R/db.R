@@ -16,6 +16,8 @@
 # Using emptyenv() as parent prevents accidental fall-through to globalenv()
 # if a NULL-returning lookup happens during lazy load.
 .pkg_env <- new.env(parent = emptyenv())
+# remarks on cached tables, by table name; see .range_note()
+.pkg_env$notes <- list()
 
 
 #' Lazy singleton in-memory DuckDB connection
@@ -95,11 +97,40 @@ db_table_name <- function(prefix, args_list) {
 }
 
 
+#' Turn a list or data frame column into text
+#'
+#' @param col A list, or a data frame with one row per value.
+#'
+#' @return A character vector; `NA` where the value is `NULL`.
+#'
+#' @noRd
+.nested_text <- function(col) {
+  cell <- \(x) {
+    if (is.null(x)) return(NA_character_)
+    if (is.data.frame(x)) return(paste0("[", toString(.nested_text(x)), "]"))
+    if (is.list(x)) x <- vapply(X = x, FUN = cell, FUN.VALUE = character(1L))
+    paste0("[", toString(x), "]")
+  }
+  if (!is.data.frame(col)) {
+    return(vapply(X = col, FUN = cell, FUN.VALUE = character(1L)))
+  }
+  fields <- Map(
+    f = \(name, value) {
+      if (is.list(value)) value <- .nested_text(value)
+      paste0(name, ": ", value)
+    },
+    names(col), col
+  )
+  paste0("{", do.call(what = paste, args = c(unname(fields), sep = ", ")), "}")
+}
+
+
 #' Write a data frame as CSV text, with the clock time of midnight kept
 #'
 #' `write.csv()` drops "00:00:00" from midnight values, so a column of
 #' timestamps would mix dates and date-times. Text columns are quoted,
-#' timestamps are not.
+#' timestamps are not. List and struct columns, which `write.csv()` cannot
+#' write, are turned into text such as `[1, 2]` and `{a: 1, b: x}`.
 #'
 #' @param df A data frame.
 #'
@@ -109,6 +140,9 @@ db_table_name <- function(prefix, args_list) {
 #'
 #' @noRd
 .csv_text <- function(df) {
+  # DuckDB returns a LIST as a list column and a STRUCT as a data frame column
+  is_nested <- vapply(X = df, FUN = is.list, FUN.VALUE = logical(1L))
+  df[is_nested] <- lapply(X = df[is_nested], FUN = .nested_text)
   is_text <- vapply(
     X = df,
     FUN = \(col) is.character(col) || is.factor(col),
@@ -150,6 +184,7 @@ db_table_name <- function(prefix, args_list) {
 #' # time: <col> is UTC; <col>_cet is Central European ...   (if present)
 #' # WARNING: multiple series present in this table:   (only if detected)
 #' #   ts_classification_sequence_position: 1, 2   (filter explicitly; ...)
+#' # NOTE: <k> of <n> rows lie outside the requested period ...  (if any)
 #' # schema sample (k of n rows; do not use for analysis):
 #' <csv header>
 #' <csv sample rows>
@@ -165,6 +200,8 @@ db_table_name <- function(prefix, args_list) {
 #' @param multi_series_lines  Character vector of pre-formatted WARNING body
 #'   lines (each already prefixed with `"#   "`). Pass `character(0L)` to
 #'   omit the WARNING block entirely.
+#' @param note Character scalar; a further remark about the table, already
+#'   prefixed with `"# "`. `NULL` for none.
 #'
 #' @return a data.frame and its related metadata in text format
 #'
@@ -177,7 +214,8 @@ db_table_name <- function(prefix, args_list) {
   df_preview,
   columns,
   hint,
-  multi_series_lines = character(0L)
+  multi_series_lines = character(0L),
+  note = NULL
 ) {
   col_descr <- paste(
     paste(names(columns), columns), collapse = ", "
@@ -225,6 +263,7 @@ db_table_name <- function(prefix, args_list) {
     directive, "\n",
     time_note,
     warning_block,
+    if (!is.null(note)) paste0(note, "\n"),
     "# schema sample (", nrow(df_preview), " of ", n_rows,
     " rows; do not use for analysis):\n",
     preview_csv, "\n",
@@ -250,14 +289,23 @@ db_table_name <- function(prefix, args_list) {
 #' columns. Tables without a point timestamp fall back to "more than one
 #' distinct value".
 #'
+#' The descriptive columns (production type, direction, price category) come
+#' before it for the same reason: an id says nothing to the reader.
+#'
+#' Actual generation has a series of its own for the consumption of a unit
+#' type, e.g. pumped storage: there the area is in the `ts_out_...` column and
+#' the `ts_in_...` one is empty. A table with both kinds gets a line, too.
+#'
 #' The candidates are a small, hand-picked list (cheap `intersect()` against
-#' the actual column names); the listed values are capped at 10.
+#' the actual column names); at most 10 values are listed.
 #'
 #' @param con A live DuckDB connection, as returned by `db_con()`.
 #' @param table Character scalar; the DuckDB table name to inspect.
 #'
-#' @return Character vector of pre-formatted `"#   col: v1, v2, ..."` lines;
-#'   `character(0L)` when nothing multi-valued is found.
+#' @return A list with `lines`, a character vector of pre-formatted
+#'   `"#   col: v1, v2, ..."` lines (`character(0L)` when nothing multi-valued
+#'   is found), `cols`, the reported columns, and `where`, an SQL condition
+#'   leaving out the consumption series (`NULL` when there are none).
 #'
 #' @importFrom DBI dbListFields dbQuoteIdentifier dbGetQuery
 #'
@@ -271,16 +319,46 @@ db_table_name <- function(prefix, args_list) {
     "ts_classification_sequence_position", "ts_resolution",
     "sequence", "time_series_mrid", "auction_type",
     "business_type", "process_type", "ts_business_type",
-    "ts_curve_type", "constraint_ts_business_type", "ts_mrid"
+    "ts_curve_type", "constraint_ts_business_type",
+    "ts_mkt_psr_type_def", "ts_mkt_psr_type_psr_name",
+    "ts_registered_resource_name", "ts_flow_direction_def",
+    "imbalance_price_category_def", "financial_price_descriptor_type_def",
+    "ts_mrid"
   )
   cols_to_check <- intersect(x = candidates, y = cols)
-  if (length(cols_to_check) == 0L) return(character(0L))
 
   q <- \(x) dbQuoteIdentifier(conn = con, x = x)  # nolint: object_usage_linter
   qtab <- q(table)
   time_col <- intersect(x = "ts_point_dt_start", y = cols)
   reported <- character(0L)
   out <- character(0L)
+
+  in_col <- "ts_in_bidding_zone_domain_name"
+  out_col <- "ts_out_bidding_zone_domain_name"
+  where <- NULL
+  if (all(c(in_col, out_col, "ts_mkt_psr_type_def") %in% cols)) {
+    n <- dbGetQuery(  # nolint: object_usage_linter
+      conn = con,
+      statement = sprintf(
+        fmt = paste(
+          "SELECT COUNT(*) FILTER (%1$s IS NULL AND %2$s IS NOT NULL) AS used,",
+          "COUNT(%1$s) AS generated FROM %3$s"
+        ),
+        in_col, out_col, qtab
+      )
+    )
+    if (n$used > 0L && n$generated > 0L) {
+      where <- paste(in_col, "IS NOT NULL")
+      out <- paste0(
+        "#   ", as.integer(n$used), " rows are consumption (e.g. pumped ",
+        "storage), not generation:\n#   ", in_col, " is NULL there;\n",
+        "#   filter ", where, " for generation"
+      )
+    }
+  }
+  # generation and consumption are already told apart
+  known <- if (!is.null(where)) paste0("(", in_col, " IS NULL)")
+
   for (col in cols_to_check) {
     qcol <- q(col)
     vals <- dbGetQuery(  # nolint: object_usage_linter
@@ -288,7 +366,7 @@ db_table_name <- function(prefix, args_list) {
       statement = sprintf(
         fmt = paste(
           "SELECT DISTINCT %s AS v FROM %s WHERE %s IS NOT NULL",
-          "ORDER BY 1 LIMIT 10"
+          "ORDER BY 1 LIMIT 11"
         ),
         qcol, qtab, qcol
       )
@@ -296,7 +374,7 @@ db_table_name <- function(prefix, args_list) {
     if (length(vals) < 2L) next
     if (length(time_col) == 1L) {
       group_by <- paste(
-        vapply(X = c(time_col, reported), FUN = q, FUN.VALUE = ""),
+        c(known, vapply(X = c(time_col, reported), FUN = q, FUN.VALUE = "")),
         collapse = ", "
       )
       side_by_side <- nrow(dbGetQuery(  # nolint: object_usage_linter
@@ -312,6 +390,7 @@ db_table_name <- function(prefix, args_list) {
       if (!side_by_side) next
     }
     reported <- c(reported, col)
+    if (length(vals) > 10L) vals <- c(vals[1:10], "...")
     out <- c(
       out,
       sprintf(
@@ -320,7 +399,43 @@ db_table_name <- function(prefix, args_list) {
       )
     )
   }
-  out
+  list(lines = out, cols = reported, where = where)
+}
+
+
+#' Remark on rows outside the requested period
+#'
+#' ENTSO-E returns every contract or document that touches the period as a
+#' whole, e.g. a weekly reserve contract for a request of one day.
+#'
+#' @param df The data frame to be cached.
+#' @param args_list Named list of the tool's arguments.
+#'
+#' @return Character scalar, prefixed with `"# "`; `NULL` when every row is
+#'   inside the period, or when there is no period or no point timestamp.
+#'
+#' @noRd
+.range_note <- function(df, args_list) {
+  period <- args_list[c("period_start", "period_end")]
+  col <- "ts_point_dt_start"
+  if (any(vapply(X = period, FUN = is.null, FUN.VALUE = logical(1L))) ||
+        !inherits(x = df[[col]], what = "POSIXct")) {
+    return(NULL)
+  }
+  from <- parse_date(ts = period$period_start)  # nolint: object_usage_linter
+  to <- parse_date(ts = period$period_end)  # nolint: object_usage_linter
+  n_outside <- sum(df[[col]] < from | df[[col]] >= to, na.rm = TRUE)
+  if (n_outside == 0L) return(NULL)
+  sprintf(
+    fmt = paste0(
+      "# NOTE: %d of %d rows lie outside the requested period, because\n",
+      "#   ENTSO-E returns whole contracts and documents. For the\n",
+      "#   requested period only, filter\n",
+      "#   %s_cet >= '%s' AND %s_cet < '%s'"
+    ),
+    n_outside, nrow(df),
+    col, format(from, "%Y-%m-%d"), col, format(to, "%Y-%m-%d")
+  )
 }
 
 
@@ -356,14 +471,19 @@ db_table_name <- function(prefix, args_list) {
 #' The Central European `_cet` twin added by `add_cet_time()` is preferred
 #' over the UTC column, so weeks are cut at local midnight.
 #'
+#' When the table holds several series, they are kept apart: an average over
+#' all of them would mean nothing.
+#'
 #' @param table Character scalar; the DuckDB table name used in the generated
 #'   SQL.
 #' @param df Data frame; used to detect timestamp and numeric columns.
+#' @param series The several series in the table, as returned by
+#'   `.detect_multi_series()`.
 #'
 #' @return a SQL aggregation hint (character)
 #'
 #' @noRd
-.build_hint <- function(table, df) {
+.build_hint <- function(table, df, series = list()) {
   ts_col <- names(df)[vapply(
     X = df,
     FUN = \(c) {
@@ -395,13 +515,14 @@ db_table_name <- function(prefix, args_list) {
     num_col
   )
   if (length(ts_col) >= 1L && length(num_col) >= 1L) {
+    keys <- paste(seq_len(1L + length(series$cols)), collapse = ", ")
     return(
-      sprintf(
-        fmt = paste(
-          "SELECT date_trunc('week', %s) AS wk,",
-          "AVG(%s) FROM %s GROUP BY 1 ORDER BY 1"
-        ),
-        ts_col[1L], num_col[1L], table
+      paste0(
+        "SELECT date_trunc('week', ", ts_col[1L], ") AS wk, ",
+        paste0(series$cols, ", ", recycle0 = TRUE) |> paste(collapse = ""),
+        "AVG(", num_col[1L], ") FROM ", table,
+        if (!is.null(series$where)) paste(" WHERE", series$where),
+        " GROUP BY ", keys, " ORDER BY ", keys
       )
     )
   }
@@ -445,8 +566,10 @@ db_store <- function(df, prefix, args_list, preview_rows = 5L) {
   )$n
   columns <- vapply(X = df, FUN = .r_type_label, FUN.VALUE = character(1L))
   preview <- df[seq_len(min(preview_rows, nrow(df))), , drop = FALSE]
-  hint <- .build_hint(table = table, df = df)
   ms <- .detect_multi_series(con = con, table = table)
+  hint <- .build_hint(table = table, df = df, series = ms)
+  # kept for db_describe(), which does not know the arguments of the call
+  .pkg_env$notes[[table]] <- .range_note(df = df, args_list = args_list)
 
   .format_envelope(
     table = table,
@@ -454,7 +577,8 @@ db_store <- function(df, prefix, args_list, preview_rows = 5L) {
     df_preview = preview,
     columns = columns,
     hint = hint,
-    multi_series_lines = ms
+    multi_series_lines = ms$lines,
+    note = .pkg_env$notes[[table]]
   )
 }
 
@@ -574,8 +698,8 @@ db_describe <- function(name, n_preview = 5L) {
     statement = sprintf(fmt = "SELECT COUNT(*) AS n FROM %s", quoted)
   )$n
   columns <- vapply(X = preview, FUN = .r_type_label, FUN.VALUE = character(1L))
-  hint <- .build_hint(table = quoted, df = preview)
   ms <- .detect_multi_series(con = con, table = name)
+  hint <- .build_hint(table = quoted, df = preview, series = ms)
 
   .format_envelope(
     table = name,
@@ -583,7 +707,8 @@ db_describe <- function(name, n_preview = 5L) {
     df_preview = preview,
     columns = columns,
     hint = hint,
-    multi_series_lines = ms
+    multi_series_lines = ms$lines,
+    note = .pkg_env$notes[[name]]
   )
 }
 

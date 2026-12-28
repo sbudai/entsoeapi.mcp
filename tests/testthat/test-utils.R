@@ -379,3 +379,34 @@ testthat::test_that(
     )
   }
 )
+
+
+testthat::test_that(
+  desc = "a period without a day in it is explained, and nothing is fetched",
+  code = {
+    fetched <- FALSE
+    call <- \(from, to) {
+      entsoeapi.mcp:::safe_to_cache(
+        df = {
+          fetched <<- TRUE
+          NULL
+        },
+        prefix = "load_actual",
+        args_list = list(period_start = from, period_end = to)
+      )
+    }
+    testthat::expect_error(
+      object = call("2026-12-31", "2026-12-31"),
+      regexp = "exclusive.*'2027-01-01'"
+    )
+    testthat::expect_error(
+      object = call("2026-12-10", "2026-12-01"),
+      regexp = "period_end .*before.* period_start"
+    )
+    testthat::expect_false(object = fetched)
+    testthat::expect_equal(
+      object = call("2026-12-10", "2026-12-11"), expected = "(no data)"
+    )
+    testthat::expect_true(object = fetched)
+  }
+)

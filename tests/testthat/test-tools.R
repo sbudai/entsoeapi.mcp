@@ -1630,3 +1630,103 @@ testthat::test_that(
     }
   }
 )
+
+
+# ── two-letter area queries, article numbers, row cap ────────────────────────
+
+testthat::test_that(
+  desc = ".eic_filter() takes a two-letter query as a code, not as a substring",
+  code = {
+    df <- data.frame(
+      eic_code = paste0("X00", 1:7),
+      eic_display_name = c(
+        "BORDER_AREA", "DETNG-CH-AREA", "DE_LU", "UA", "UK", "GB_IFA", "SIDE"
+      ),
+      eic_long_name = c(
+        "Border", "Border Area DE-Switzerland", "Germany_Luxemburg", "Ukraine",
+        "United Kingdom", "IFA", "Side"
+      ),
+      market_participant_iso_country_code = c(rep(NA, 6L), "DE")
+    )
+    codes <- \(query) entsoeapi.mcp:::.eic_filter(df = df, query)$eic_code
+    # the area itself comes before what only mentions it
+    testthat::expect_equal(
+      object = codes("DE"), expected = c("X003", "X002", "X007")
+    )
+    testthat::expect_equal(object = codes(" de "), expected = codes("DE"))
+    # ENTSO-E uses both codes for the United Kingdom
+    for (query in c("UK", "GB")) {
+      testthat::expect_setequal(
+        object = codes(query), expected = c("X005", "X006")
+      )
+    }
+    # not a code in this list: search the text as before
+    testthat::expect_equal(object = codes("KR"), expected = "X004")
+    testthat::expect_equal(
+      object = codes("border"), expected = c("X001", "X002")
+    )
+  }
+)
+
+
+testthat::test_that(
+  desc = "the tool descriptions and the README cite the right articles",
+  code = {
+    articles <- c(
+      explicit_offered_transfer_capacities = "11.1",
+      flow_based_allocations = "11.1.B",
+      congestion_income = "12.1.E",
+      allocated_transfer_capacities_3rd_countries = "12.1.H",
+      net_positions = "12.1.E",
+      outages_transmission_grid = "10.1.A&B",
+      imbalance_prices = "17.1.G",
+      imbalance_volumes = "17.1.H",
+      contracted_reserves = "17.1.B&C",
+      gen_capacity = "14.1.B"
+    )
+    ns <- asNamespace("entsoeapi.mcp")
+    for (name in names(articles)) {
+      text <- ns[[paste0("tool_", name)]]@description
+      testthat::expect_match(
+        object = text, regexp = paste0("(", articles[[name]]), fixed = TRUE,
+        info = name
+      )
+    }
+    # the README is not part of the installed package
+    readme <- testthat::test_path("..", "..", "README.md")
+    testthat::skip_if_not(file.exists(readme))
+    lines <- readLines(con = readme, encoding = "UTF-8")
+    for (name in setdiff(x = names(articles), y = "gen_capacity")) {
+      row <- grep(
+        pattern = paste0("^\\| `", name, "`"), x = lines, value = TRUE
+      )
+      testthat::expect_match(
+        object = row[[1L]], regexp = paste0("| ", articles[[name]], " "),
+        fixed = TRUE, info = name
+      )
+    }
+  }
+)
+
+
+testthat::test_that(
+  desc = "only sql_query speaks of a row cap",
+  code = {
+    for (t in entsoeapi.mcp:::all_tools()) {
+      if (t@name == "sql_query") next
+      args <- vapply(
+        X = t@arguments@properties, FUN = \(a) paste0(a@description, ""),
+        FUN.VALUE = character(1L)
+      )
+      testthat::expect_no_match(
+        object = paste(c(t@description, args), collapse = " "),
+        regexp = "capped at 100|100-row|1-3 day",
+        info = t@name
+      )
+    }
+    testthat::expect_match(
+      object = entsoeapi.mcp:::tool_gen_time_series@description,
+      regexp = "consumption"
+    )
+  }
+)

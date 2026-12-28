@@ -35,6 +35,39 @@ editor_options:
 
 - **`sql_query` prints midnight as `2026-01-01 00:00:00`**, not as a bare date.
 
+- **The suggested query keeps the series apart.** It averaged over all of them,
+  although the warning above it said to filter. It now groups by the columns
+  that the warning lists, and these include the production type, the direction
+  and the price category. A list of more than 10 values ends with `...`.
+
+- **Consumption is told apart from generation.** `gen_time_series` returns what
+  a production type consumed, e.g. pumped storage, as a second series, which
+  halved the averages of Austria. The tool, the result and the skill say so,
+  and the suggested query leaves it out.
+
+- **Rows outside the requested period are pointed out**, with the filter to
+  remove them. ENTSO-E returns whole contracts, e.g. in `contracted_reserves`
+  and the procured capacity of `balancing`.
+
+- **Equal start and end dates are explained** instead of returning "(no data)":
+  the end date is exclusive, and the message names the date to pass.
+
+- **`area_eic` and the other EIC tools take two letters as a country code.**
+  "DE" matched every "Border", so the list was cut at 200 rows; "UK" found
+  Ukraine. The areas named after the code come first, and UK and GB find each
+  other.
+
+- **Ten article numbers are corrected** in the tool descriptions and the README,
+  e.g. imbalance prices are 17.1.G.
+
+- **The tools no longer ask for short periods because of a 100-row cap.** Only
+  `sql_query` has one; the data tools cache their full result.
+
+- **An optional argument sent as `null` takes its default** instead of failing
+  with "EXPR must be a length 1 vector".
+
+- **`sql_query` prints list and struct columns**, e.g. as `[1, 2]`.
+
 # entsoeapi.mcp 0.7.3
 
 ## Bug fixes

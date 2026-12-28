@@ -330,3 +330,25 @@ testthat::test_that(
     testthat::expect_match(object = text, regexp = "02:00 occurs twice")
   }
 )
+
+
+testthat::test_that(
+  desc = "an optional argument sent as null takes its default",
+  code = {
+    tool <- make_mock_tool(
+      fn = \(eic, type = "actual", gen_type = NULL) {
+        paste(eic, type, is.null(gen_type))
+      }
+    )
+    muted <- entsoeapi.mcp:::mute_stdout_tool(tool_def = tool)
+    testthat::expect_equal(
+      object = muted(eic = "X", type = NULL, gen_type = NULL),
+      expected = "X actual TRUE"
+    )
+    testthat::expect_equal(object = muted("X", "margin"), "X margin TRUE")
+    # a required one is still missed
+    testthat::expect_match(
+      object = muted(eic = NULL), regexp = '^# error: .*"eic" is missing'
+    )
+  }
+)

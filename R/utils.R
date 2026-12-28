@@ -132,6 +132,39 @@ add_cet_time <- function(df, tz = "Europe/Brussels") {
 }
 
 
+#' Refuse a period without a day in it.
+#'
+#' @param args_list Named list of the tool's arguments; checked only when it
+#'   has both a `period_start` and a `period_end`.
+#'
+#' @return `NULL`, invisibly; raises an error naming the dates to pass.
+#'
+#' @noRd
+check_period_args <- function(args_list) {
+  period_start <- args_list[["period_start"]]
+  period_end <- args_list[["period_end"]]
+  if (is.null(period_start) || is.null(period_end)) return(invisible(NULL))
+  from <- parse_date(ts = period_start)
+  to <- parse_date(ts = period_end)
+  if (to < from) {
+    stop(
+      "period_end (", format(to, "%Y-%m-%d"), ") is before period_start (",
+      format(from, "%Y-%m-%d"), ")",
+      call. = FALSE
+    )
+  }
+  if (to == from) {
+    stop(
+      "period_end is exclusive, so a period from ", format(from, "%Y-%m-%d"),
+      " to the same day is empty; pass period_end = '",
+      format(as.Date(format(from, "%Y-%m-%d")) + 1L), "' to get that day",
+      call. = FALSE
+    )
+  }
+  invisible(NULL)
+}
+
+
 #' Cache a data frame in the session DuckDB and return an envelope.
 #'
 #' Used by the 22 time-series tools to push the full result into an in-memory
@@ -155,6 +188,9 @@ add_cet_time <- function(df, tz = "Europe/Brussels") {
 #' request is never sent and the cached table is described instead. Do not
 #' reference `df` above that check.
 #'
+#' A period without a day in it (`period_end` is exclusive) is explained
+#' before anything else: ENTSO-E would just answer that it has no data.
+#'
 #' @param df A data frame, or NULL / empty / list (handled gracefully).
 #' @param prefix Short label for the cached table name, e.g. `"load_actual"`.
 #' @param args_list Named list of identifying args (hashed into the suffix).
@@ -166,6 +202,7 @@ add_cet_time <- function(df, tz = "Europe/Brussels") {
 #'
 #' @noRd
 safe_to_cache <- function(df, prefix, args_list) {
+  check_period_args(args_list = args_list)
   table <- db_table_name(prefix = prefix, args_list = args_list)  # nolint: object_usage_linter
   if (dbExistsTable(conn = db_con(), name = table)) {  # nolint: object_usage_linter
     return(db_describe(name = table))  # nolint: object_usage_linter
