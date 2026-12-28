@@ -21,7 +21,8 @@ period_end_desc <- paste(
 #' Drops rarely-needed metadata (postal_code, vat_code, parent,
 #' responsible_party, status) to reduce context window usage.
 #'
-#' @param df A data frame returned by an EIC lookup function.
+#' @param df A data frame returned by an EIC lookup function. `NULL` or an
+#'   empty table means a failed download and raises an error.
 #' @param query Optional filter string; matched case-insensitively against all
 #'   columns. Pass `NULL` or `""` to skip filtering.
 #'
@@ -29,6 +30,15 @@ period_end_desc <- paste(
 #'
 #' @noRd
 .eic_filter <- function(df, query) {
+  # entsoeapi returns NULL (or an empty table) when the download failed; that
+  # must not look like a search without a match
+  if (is.null(df) || nrow(df) == 0L) {
+    stop(
+      "the EIC code list could not be downloaded from ENTSO-E; ",
+      "try again in a moment",
+      call. = FALSE
+    )
+  }
   key_cols <- c(
     "eic_code", "eic_display_name", "eic_long_name",
     "market_participant_iso_country_code", "eic_type_function_list"
@@ -210,8 +220,9 @@ tool_resource_object_eic <- tool(
 tool_get_news <- tool(
   name = "get_news",
   fun = \(n = 10L) {
+    # not slimmed: a single item has only constant columns
     get_news(n = as.integer(n)) |>
-      safe_to_csv()
+      safe_to_csv(slim = FALSE)
   },
   description = paste(
     "Fetch the latest news items from the ENTSO-E Transparency Platform RSS",
@@ -580,7 +591,8 @@ tool_net_transfer_capacities <- tool(
     "Returns actual ENTSO-E data - do NOT generate synthetic capacity values.",
     "Technical: NTC between two bidding zones (11.1).",
     "Prefer 1-3 day date ranges (results capped at 100 rows). contract_type:",
-    "'A02' = Day ahead (default), 'A03' = Intraday, 'A04' = Week ahead.",
+    "'A02' = Week ahead (default), 'A03' = Month ahead, 'A04' = Year ahead.",
+    "For the day-ahead NTC use forecasted_transfer_capacities.",
     "Use area_eic() to find EIC codes for both zones."
   ),
   arguments = list(
@@ -602,8 +614,8 @@ tool_net_transfer_capacities <- tool(
     ),
     contract_type = type_string(
       description = paste(
-        "Contract type: 'A02' Day ahead (default), 'A03' Intraday, 'A04'",
-        "Week ahead."
+        "Contract type: 'A02' Week ahead (default), 'A03' Month ahead,",
+        "'A04' Year ahead."
       ),
       required = FALSE
     )
@@ -739,7 +751,8 @@ tool_flow_based_allocations <- tool(
     "Returns actual ENTSO-E data - do NOT generate synthetic allocation",
     "values. Technical: flow-based allocations (12.1.B) for the CWE/Core",
     "region. Prefer 1-3 day date ranges (results capped at 100 rows).",
-    "process_type: 'A43' = Day ahead (default), 'A32' = Intraday."
+    "process_type: 'A43' = Day ahead (default), 'A44' = Intraday,",
+    "'A32' = Month ahead, 'A33' = Year ahead."
   ),
   arguments = list(
     eic = type_string(
@@ -756,7 +769,10 @@ tool_flow_based_allocations <- tool(
       description = period_end_desc
     ),
     process_type = type_string(
-      description = "Process type: 'A43' Day ahead (default), 'A32' Intraday.",
+      description = paste(
+        "Process type: 'A43' Day ahead (default), 'A44' Intraday,",
+        "'A32' Month ahead, 'A33' Year ahead."
+      ),
       required = FALSE
     )
   )
@@ -946,8 +962,8 @@ tool_allocated_transfer_capacities_3rd_countries <- tool(  # nolint: object_leng
     "Returns actual ENTSO-E data - do NOT generate synthetic capacity values.",
     "Technical: allocated transfer capacities for third-country borders",
     "(12.1.C). Prefer 1-3 day date ranges (results capped at 100 rows).",
-    "auction_category: 'A01' Annual, 'A02' Monthly, 'A03' Weekly, 'A04'",
-    "Daily (default)."
+    "auction_category: 'A01' Base, 'A02' Peak, 'A03' Off peak, 'A04' Hourly",
+    "(default)."
   ),
   arguments = list(
     eic_in = type_string(
@@ -972,8 +988,8 @@ tool_allocated_transfer_capacities_3rd_countries <- tool(  # nolint: object_leng
     ),
     auction_category = type_string(
       description = paste(
-        "Auction category: 'A01' Annual, 'A02' Monthly, 'A03' Weekly, 'A04'",
-        "Daily (default)."
+        "Auction category: 'A01' Base, 'A02' Peak, 'A03' Off peak,",
+        "'A04' Hourly (default)."
       ),
       required = FALSE
     )
@@ -1158,8 +1174,8 @@ tool_forecasted_transfer_capacities <- tool( # nolint: object_length_linter
     "Returns actual ENTSO-E data - do NOT generate synthetic capacity values.",
     "Technical: forecasted transfer capacities (11.1).",
     "Prefer 1-3 day date ranges (results capped at 100 rows).",
-    "market_agreement_type: 'A01' = Day ahead (default), 'A02' =",
-    "Total capacity."
+    "market_agreement_type: 'A01' = Day ahead (default), 'A02' = Week ahead,",
+    "'A03' = Month ahead, 'A04' = Year ahead."
   ),
   arguments = list(
     eic_in = type_string(
@@ -1180,8 +1196,8 @@ tool_forecasted_transfer_capacities <- tool( # nolint: object_length_linter
     ),
     market_agreement_type = type_string(
       description = paste(
-        "Market agreement type: 'A01' Day ahead (default), 'A02' Total",
-        "capacity."
+        "Market agreement type: 'A01' Day ahead (default), 'A02' Week ahead,",
+        "'A03' Month ahead, 'A04' Year ahead."
       ),
       required = FALSE
     )

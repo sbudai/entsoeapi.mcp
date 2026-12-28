@@ -95,6 +95,45 @@ db_table_name <- function(prefix, args_list) {
 }
 
 
+#' Write a data frame as CSV text, with the clock time of midnight kept
+#'
+#' `write.csv()` drops "00:00:00" from midnight values, so a column of
+#' timestamps would mix dates and date-times. Text columns are quoted,
+#' timestamps are not.
+#'
+#' @param df A data frame.
+#'
+#' @return A character scalar.
+#'
+#' @importFrom utils capture.output write.csv
+#'
+#' @noRd
+.csv_text <- function(df) {
+  is_text <- vapply(
+    X = df,
+    FUN = \(col) is.character(col) || is.factor(col),
+    FUN.VALUE = logical(1L)
+  )
+  # values with fractions of a second are printed in full by write.csv()
+  is_whole_time <- vapply(
+    X = df,
+    FUN = \(col) {
+      inherits(x = col, what = "POSIXct") &&
+        all(as.numeric(col) %% 1 == 0, na.rm = TRUE)
+    },
+    FUN.VALUE = logical(1L)
+  )
+  df[is_whole_time] <- lapply(
+    X = df[is_whole_time], FUN = format, format = "%Y-%m-%d %H:%M:%S"
+  )
+  write.csv(
+    x = df, file = stdout(), row.names = FALSE, quote = which(is_text)
+  ) |>
+    capture.output() |>
+    paste(collapse = "\n")
+}
+
+
 #' Render a data frame to the envelope text returned to the LLM
 #'
 #' Plain-text format optimised for LLM comprehension. The directive block
@@ -143,24 +182,7 @@ db_table_name <- function(prefix, args_list) {
   col_descr <- paste(
     paste(names(columns), columns), collapse = ", "
   )
-  # as.character() drops "00:00:00" from midnight values; keep the clock
-  is_time <- vapply(
-    X = df_preview, FUN = inherits, FUN.VALUE = logical(1L), what = "POSIXct"
-  )
-  df_preview[is_time] <- lapply(
-    X = df_preview[is_time], FUN = format, format = "%Y-%m-%d %H:%M:%S"
-  )
-  is_text <- vapply(
-    X = df_preview,
-    FUN = \(col) is.character(col) || is.factor(col),
-    FUN.VALUE = logical(1L)
-  )
-  preview_csv <- write.csv(
-    x = df_preview, file = stdout(), row.names = FALSE,
-    quote = which(is_text & !is_time)
-  ) |>
-    capture.output() |>
-    paste(collapse = "\n")
+  preview_csv <- .csv_text(df = df_preview)
   divider <- paste0("# ", strrep(x = "-", times = 60))
   directive <- paste(
     divider,
@@ -467,9 +489,7 @@ db_query <- function(sql, max_rows = 100L) {
   total_rows <- nrow(result)
   truncated  <- total_rows > max_rows
   if (truncated) result <- result[seq_len(max_rows), , drop = FALSE]
-  out <- write.csv(x = result, file = stdout(), row.names = FALSE) |>
-    capture.output() |>
-    paste(collapse = "\n")
+  out <- .csv_text(df = result)
   if (truncated) {
     out <- paste0(
       out,
@@ -487,7 +507,7 @@ db_query <- function(sql, max_rows = 100L) {
 #'
 #' @return CSV with columns `table_name`, `rows`, `columns`.
 #'
-#' @importFrom DBI dbListTables dbGetQuery dbListFields
+#' @importFrom DBI dbListTables dbGetQuery dbListFields dbQuoteIdentifier
 #' @importFrom utils capture.output write.csv
 #'
 #' @noRd
@@ -500,7 +520,10 @@ db_list <- function() {
     FUN = \(t) {
       res <- dbGetQuery(  # nolint: object_usage_linter
         conn = con,
-        statement = sprintf(fmt = "SELECT COUNT(*) AS n FROM %s", t)
+        statement = sprintf(
+          fmt = "SELECT COUNT(*) AS n FROM %s",
+          dbQuoteIdentifier(conn = con, x = t)  # nolint: object_usage_linter
+        )
       )
       res$n
     },
@@ -532,7 +555,7 @@ db_list <- function() {
 #'
 #' @return The same envelope text shape as `db_store()`.
 #'
-#' @importFrom DBI dbExistsTable dbGetQuery
+#' @importFrom DBI dbExistsTable dbGetQuery dbQuoteIdentifier
 #'
 #' @noRd
 db_describe <- function(name, n_preview = 5L) {
@@ -540,16 +563,18 @@ db_describe <- function(name, n_preview = 5L) {
   if (!dbExistsTable(conn = con, name = name)) {  # nolint: object_usage_linter
     return(paste0("# error: table '", name, "' not found"))
   }
+  # tables created with sql_query may have a name that needs quotes
+  quoted <- dbQuoteIdentifier(conn = con, x = name)  # nolint: object_usage_linter
   preview <- dbGetQuery(  # nolint: object_usage_linter
     conn = con,
-    statement = sprintf(fmt = "SELECT * FROM %s LIMIT %d", name, n_preview)
+    statement = sprintf(fmt = "SELECT * FROM %s LIMIT %d", quoted, n_preview)
   )
   n_rows <- dbGetQuery(  # nolint: object_usage_linter
     conn = con,
-    statement = sprintf(fmt = "SELECT COUNT(*) AS n FROM %s", name)
+    statement = sprintf(fmt = "SELECT COUNT(*) AS n FROM %s", quoted)
   )$n
   columns <- vapply(X = preview, FUN = .r_type_label, FUN.VALUE = character(1L))
-  hint <- .build_hint(table = name, df = preview)
+  hint <- .build_hint(table = quoted, df = preview)
   ms <- .detect_multi_series(con = con, table = name)
 
   .format_envelope(

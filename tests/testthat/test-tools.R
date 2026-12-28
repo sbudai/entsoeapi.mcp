@@ -1548,3 +1548,85 @@ testthat::test_that(
     }
   }
 )
+
+
+# ── EIC download failure, single news item, code descriptions ────────────────
+
+testthat::test_that(
+  desc = "the EIC tools report a failed download instead of 'no data'",
+  code = {
+    for (failed in list(NULL, data.frame())) {
+      for (query in list(NULL, "Hungary")) {
+        testthat::expect_error(
+          object = entsoeapi.mcp:::.eic_filter(df = failed, query = query),
+          regexp = "could not be downloaded"
+        )
+      }
+    }
+  }
+)
+
+
+testthat::test_that(
+  desc = "tool_get_news returns the text of a single news item",
+  code = {
+    testthat::local_mocked_bindings(
+      get_news = \(n) {
+        data.frame(title = "Outage", pub_date = "Mon", description = "Text")
+      },
+      .package = "entsoeapi.mcp"
+    )
+    out <- entsoeapi.mcp:::tool_get_news(n = 1L)
+    testthat::expect_match(object = out, regexp = '"Outage","Mon","Text"')
+  }
+)
+
+
+testthat::test_that(
+  desc = "the tool descriptions translate the ENTSO-E codes correctly",
+  code = {
+    # tool, argument, code = meaning pairs as documented by entsoeapi
+    specs <- list(
+      list(
+        entsoeapi.mcp:::tool_net_transfer_capacities, "contract_type",
+        c(A02 = "Week ahead", A03 = "Month ahead", A04 = "Year ahead")
+      ),
+      list(
+        entsoeapi.mcp:::tool_forecasted_transfer_capacities,
+        "market_agreement_type",
+        c(
+          A01 = "Day ahead", A02 = "Week ahead", A03 = "Month ahead",
+          A04 = "Year ahead"
+        )
+      ),
+      list(
+        entsoeapi.mcp:::tool_flow_based_allocations, "process_type",
+        c(
+          A43 = "Day ahead", A44 = "Intraday", A32 = "Month ahead",
+          A33 = "Year ahead"
+        )
+      ),
+      list(
+        entsoeapi.mcp:::tool_allocated_transfer_capacities_3rd_countries,
+        "auction_category",
+        c(A01 = "Base", A02 = "Peak", A03 = "Off peak", A04 = "Hourly")
+      ),
+      list(
+        entsoeapi.mcp:::tool_contracted_reserves, "process_type",
+        c(A52 = "FCR", A51 = "aFRR", A47 = "mFRR", A46 = "RR")
+      )
+    )
+    for (spec in specs) {
+      tool_def <- spec[[1L]]
+      arg_text <- tool_def@arguments@properties[[spec[[2L]]]]@description
+      for (text in c(tool_def@description, arg_text)) {
+        for (code in names(spec[[3L]])) {
+          testthat::expect_match(
+            object = text,
+            regexp = sprintf("'%s' (= )?%s", code, spec[[3L]][[code]])
+          )
+        }
+      }
+    }
+  }
+)

@@ -343,3 +343,39 @@ testthat::test_that(
     )
   }
 )
+
+
+testthat::test_that(
+  desc = "slim_ts() keeps constant columns that carry meaning",
+  code = {
+    df <- data.frame(
+      ts_flow_direction = "A02",
+      ts_flow_direction_def = "DOWN",
+      reason_text = "Foreseen maintenance",
+      ts_reason_code = "B19",
+      doc_status = "Cancelled",
+      ts_acquiring_domain_mrid = "10YAT-APG------L",
+      ts_connecting_domain_mrid = "10YHU-MAVIR----U",
+      revision_number = 1,
+      ts_resolution = "PT15M",
+      ts_point_quantity = c(1, 2)
+    )
+    testthat::expect_named(
+      object = entsoeapi.mcp:::slim_ts(df = df),
+      expected = setdiff(names(df), c("revision_number", "ts_resolution"))
+    )
+  }
+)
+
+
+testthat::test_that(
+  desc = "safe_to_csv(slim = FALSE) keeps constant columns",
+  code = {
+    out <- entsoeapi.mcp:::safe_to_csv(
+      df = data.frame(title = "T", description = "D"), slim = FALSE
+    )
+    testthat::expect_identical(
+      object = out, expected = "\"title\",\"description\"\n\"T\",\"D\""
+    )
+  }
+)

@@ -64,6 +64,9 @@ slim_ts <- function(
     # generator (psr) EICs are constant in a single-plant result, but they are
     # the keys the caller needs, so they must survive the pruning
     "(resource|production|psr)_mrid",
+    # the constant value is the answer here: which way the volumes went, why a
+    # unit is out, whether the outage was cancelled
+    "direction", "reason", "status", "(acquiring|connecting)_domain_mrid",
     sep = "|"
   )
 ) {
@@ -188,6 +191,7 @@ safe_to_cache <- function(df, prefix, args_list) {
 #'
 #' @param df a dataframe to convert to CSV
 #' @param max_rows how many rows of the dataframe to include
+#' @param slim drop constant columns with `slim_ts()`? Defaults to `TRUE`.
 #'
 #' @importFrom utils capture.output write.csv
 #' @importFrom jsonlite toJSON
@@ -195,11 +199,11 @@ safe_to_cache <- function(df, prefix, args_list) {
 #' @return a CSV string; falls back to JSON for non-data-frame inputs
 #'
 #' @noRd
-safe_to_csv <- function(df, max_rows = 100L) {
+safe_to_csv <- function(df, max_rows = 100L, slim = TRUE) {
   if (is.null(df) || (is.data.frame(df) && nrow(df) == 0L)) return("(no data)")
   if (is.data.frame(df)) {
     total_rows <- nrow(df)
-    df <- slim_ts(df)
+    if (slim) df <- slim_ts(df)
     truncated <- nrow(df) > max_rows
     if (truncated) df <- df[seq_len(max_rows), ]
     out <- write.csv(x = df, file = stdout(), row.names = FALSE) |>

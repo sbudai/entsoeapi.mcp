@@ -1029,3 +1029,50 @@ testthat::test_that(
     testthat::expect_false(object = file.exists(file.path(dir, "q.csv")))
   }
 )
+
+
+testthat::test_that(
+  desc = "table names that need quotes work in list_tables and describe_table",
+  code = {
+    con <- entsoeapi.mcp:::db_con()
+    DBI::dbExecute(con, 'CREATE TABLE "my-table" AS SELECT 7 AS val')
+    withr::defer(DBI::dbExecute(con, 'DROP TABLE "my-table"'))
+
+    testthat::expect_match(
+      object = entsoeapi.mcp:::db_list(), regexp = '"my-table",1,"val"'
+    )
+    out <- entsoeapi.mcp:::db_describe(name = "my-table")
+    testthat::expect_match(object = out, regexp = "# rows: 1\n")
+    # the suggested query has to run as it is
+    hint <- sub(pattern = ".*# suggested query: ", replacement = "", x = out)
+    testthat::expect_match(
+      object = entsoeapi.mcp:::db_query(sql = hint), regexp = "7"
+    )
+  }
+)
+
+
+testthat::test_that(
+  desc = "db_query() prints midnight with its time",
+  code = {
+    out <- entsoeapi.mcp:::db_query(sql = paste(
+      "SELECT * FROM (VALUES (TIMESTAMP '2026-01-01 00:00:00', 'a'),",
+      "(TIMESTAMP '2026-01-01 00:15:00', NULL), (NULL, 'c')) t(ts, txt)"
+    ))
+    testthat::expect_identical(
+      object = out,
+      expected = paste(
+        '"ts","txt"', '2026-01-01 00:00:00,"a"', "2026-01-01 00:15:00,NA",
+        'NA,"c"', sep = "\n"
+      )
+    )
+    # fractions of a second are not cut off
+    testthat::expect_match(
+      object = entsoeapi.mcp:::db_query(
+        sql = "SELECT TIMESTAMP '2026-01-01 00:00:01.5' AS ts"
+      ),
+      regexp = "00:00:01.5",
+      fixed = TRUE
+    )
+  }
+)

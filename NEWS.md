@@ -13,6 +13,28 @@ editor_options:
   reserves. `A52` is FCR and `A46` is RR; `A13` is an hourly agreement, not an
   intraday one.
 
+- **Four more tools describe their codes correctly.** `net_transfer_capacities`
+  offers the week-ahead (`A02`, the default), month-ahead (`A03`) and year-ahead
+  (`A04`) capacities; it called them day-ahead, intraday and week-ahead. In
+  `forecasted_transfer_capacities`, `A02` is week ahead, not total capacity. In
+  `flow_based_allocations`, intraday is `A44`; `A32` is month ahead. The auction
+  categories of `allocated_transfer_capacities_3rd_countries` are base, peak,
+  off peak and hourly.
+
+- **Results keep the direction, the reason and the status** when every row has
+  the same value. Such columns were dropped as uninformative, so a result with
+  only downward volumes did not say so.
+
+- **A failed download of the EIC codes is reported as such** instead of as
+  "(no data)" or "invalid 'length' argument".
+
+- **`get_news` returns the text when a single item is requested.**
+
+- **`list_tables` and `describe_table` accept every table name**, including one
+  that needs quotes, such as `"my-table"`.
+
+- **`sql_query` prints midnight as `2026-01-01 00:00:00`**, not as a bare date.
+
 # entsoeapi.mcp 0.7.3
 
 ## Bug fixes
