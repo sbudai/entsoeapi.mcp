@@ -7,16 +7,16 @@
 ## Citation
 
 Source:
-[`DESCRIPTION`](https://github.com/sbudai/entsoeapi.mcp/blob/v0.7.2/DESCRIPTION)
+[`DESCRIPTION`](https://github.com/sbudai/entsoeapi.mcp/blob/main/DESCRIPTION)
 
 Budai S (2026). *entsoeapi.mcp: Model Context Protocol (MCP) Server for
-the ENTSO-E Transparency Platform*. R package version 0.7.2,
+the ENTSO-E Transparency Platform*. R package version 0.7.3,
 <https://github.com/sbudai/entsoeapi.mcp>.
 
     @Manual{,
       title = {entsoeapi.mcp: Model Context Protocol (MCP) Server for the ENTSO-E Transparency Platform},
       author = {Sándor Budai},
       year = {2026},
-      note = {R package version 0.7.2},
+      note = {R package version 0.7.3},
       url = {https://github.com/sbudai/entsoeapi.mcp},
     }

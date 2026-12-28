@@ -1,5 +1,29 @@
 # Changelog
 
+## entsoeapi.mcp 0.7.3
+
+### Bug fixes
+
+- **`get_news` no longer fails at the first timeout while the platform
+  is busy.** It now makes up to 3 tries on an HTTP 503, 527 or 599
+  answer, a timeout or a lost connection, like the data tools; until now
+  it retried only a 503. The fix is in entsoeapi 1.3.4.
+
+- **Omitted points no longer lose rows.** ENTSO-E may leave out a point
+  that repeats the one before it (curve type A03), and entsoeapi fills
+  it in again. When the point had several rows, only the last one was
+  repeated, so `imbalance_prices` lost the scarcity component of every
+  omitted quarter-hour, without a warning. The fix is in entsoeapi
+  1.3.5, which is now required.
+
+### Internal changes
+
+- The server instructions no longer patch a locked function inside
+  mcptools; the server runs on a private copy of the mcptools functions
+  instead. Clients see no difference. This removes the
+  [`unlockBinding()`](https://rdrr.io/r/base/bindenv.html) note of
+  `R CMD check`.
+
 ## entsoeapi.mcp 0.7.2
 
 Found by testing 0.7.1 live against real ENTSO-E data.
