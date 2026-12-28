@@ -431,9 +431,11 @@ schema sample, and warns when several `TimeSeries` are stacked together
 in one cached table. This is the real envelope for Austrian day-ahead
 prices on 12 October 2026: one day of 15-minute prices, but 288 rows,
 because the document holds classification sequence 2, sequence 1, and
-sequence 1 again under a third `ts_mrid`:
+sequence 1 again under a third `ts_mrid`. `<hash>` stands for the six
+characters that the server derives from the arguments of the call, so
+the same call always gets the same table:
 
-    # table: energy_prices_2c603b
+    # table: energy_prices_<hash>
     # rows: 288
     # columns: ts_in_domain_name VARCHAR, ts_out_domain_name VARCHAR, type VARCHAR, type_def VARCHAR, market_agreement_type VARCHAR, market_agreement_type_def VARCHAR, ts_auction_type VARCHAR, ts_auction_type_def VARCHAR, ts_business_type VARCHAR, ts_business_type_def VARCHAR, ts_time_interval_start TIMESTAMP, ts_time_interval_end TIMESTAMP, ts_mrid DOUBLE, ts_point_dt_start TIMESTAMP, ts_point_dt_start_cet TIMESTAMP, ts_point_price_amount DOUBLE, ts_currency_unit_name VARCHAR, ts_price_measure_unit_name VARCHAR, ts_classification_sequence_position DOUBLE
     # ------------------------------------------------------------
@@ -460,7 +462,7 @@ sequence 1 again under a third `ts_mrid`:
     "Austria","Austria","A44","Price Document","A01","Daily contract","A01","Implicit","A62","Spot price",2026-10-11 22:00:00,2026-10-12 22:00:00,1,2026-10-11 22:30:00,2026-10-12 00:30:00,178.49,"EUR","MWH",2
     "Austria","Austria","A44","Price Document","A01","Daily contract","A01","Implicit","A62","Spot price",2026-10-11 22:00:00,2026-10-12 22:00:00,1,2026-10-11 22:45:00,2026-10-12 00:45:00,178.24,"EUR","MWH",2
     "Austria","Austria","A44","Price Document","A01","Daily contract","A01","Implicit","A62","Spot price",2026-10-11 22:00:00,2026-10-12 22:00:00,1,2026-10-11 23:00:00,2026-10-12 01:00:00,190,"EUR","MWH",2
-    # suggested query: SELECT date_trunc('week', ts_point_dt_start_cet) AS wk, ts_classification_sequence_position, ts_mrid, AVG(ts_point_price_amount) FROM energy_prices_2c603b GROUP BY 1, 2, 3 ORDER BY 1, 2, 3
+    # suggested query: SELECT date_trunc('week', ts_point_dt_start_cet) AS wk, ts_classification_sequence_position, ts_mrid, AVG(ts_point_price_amount) FROM energy_prices_<hash> GROUP BY 1, 2, 3 ORDER BY 1, 2, 3
 
 Note that `ts_point_dt_start` is UTC (22:00 UTC is midnight in Vienna in
 summer), while `ts_point_dt_start_cet` holds the same instant in Central

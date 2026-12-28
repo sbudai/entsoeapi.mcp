@@ -453,10 +453,10 @@ Plus one tool (`balancing`) with a `type` parameter. Area types take `eic`; bord
 | `describe_table` | Schema + row count + N sample rows for one named table. |
 | `export_table` | Save a cached table, or a query result, as a CSV or Parquet file in your export folder. Returns only the file name, row and column counts and size, never the rows. See [Exporting to CSV or Parquet](#exporting-to-csv-or-parquet). |
 
-Every time-series tool inserts its full result into an in-memory DuckDB table and returns an envelope. The envelope tells the model — in every call — that statistics must be computed via `sql_query`, never from the schema sample, and warns when several `TimeSeries` are stacked together in one cached table. This is the real envelope for Austrian day-ahead prices on 12 October 2026: one day of 15-minute prices, but 288 rows, because the document holds classification sequence 2, sequence 1, and sequence 1 again under a third `ts_mrid`:
+Every time-series tool inserts its full result into an in-memory DuckDB table and returns an envelope. The envelope tells the model — in every call — that statistics must be computed via `sql_query`, never from the schema sample, and warns when several `TimeSeries` are stacked together in one cached table. This is the real envelope for Austrian day-ahead prices on 12 October 2026: one day of 15-minute prices, but 288 rows, because the document holds classification sequence 2, sequence 1, and sequence 1 again under a third `ts_mrid`. `<hash>` stands for the six characters that the server derives from the arguments of the call, so the same call always gets the same table:
 
 ```         
-# table: energy_prices_2c603b
+# table: energy_prices_<hash>
 # rows: 288
 # columns: ts_in_domain_name VARCHAR, ts_out_domain_name VARCHAR, type VARCHAR, type_def VARCHAR, market_agreement_type VARCHAR, market_agreement_type_def VARCHAR, ts_auction_type VARCHAR, ts_auction_type_def VARCHAR, ts_business_type VARCHAR, ts_business_type_def VARCHAR, ts_time_interval_start TIMESTAMP, ts_time_interval_end TIMESTAMP, ts_mrid DOUBLE, ts_point_dt_start TIMESTAMP, ts_point_dt_start_cet TIMESTAMP, ts_point_price_amount DOUBLE, ts_currency_unit_name VARCHAR, ts_price_measure_unit_name VARCHAR, ts_classification_sequence_position DOUBLE
 # ------------------------------------------------------------
@@ -483,7 +483,7 @@ Every time-series tool inserts its full result into an in-memory DuckDB table an
 "Austria","Austria","A44","Price Document","A01","Daily contract","A01","Implicit","A62","Spot price",2026-10-11 22:00:00,2026-10-12 22:00:00,1,2026-10-11 22:30:00,2026-10-12 00:30:00,178.49,"EUR","MWH",2
 "Austria","Austria","A44","Price Document","A01","Daily contract","A01","Implicit","A62","Spot price",2026-10-11 22:00:00,2026-10-12 22:00:00,1,2026-10-11 22:45:00,2026-10-12 00:45:00,178.24,"EUR","MWH",2
 "Austria","Austria","A44","Price Document","A01","Daily contract","A01","Implicit","A62","Spot price",2026-10-11 22:00:00,2026-10-12 22:00:00,1,2026-10-11 23:00:00,2026-10-12 01:00:00,190,"EUR","MWH",2
-# suggested query: SELECT date_trunc('week', ts_point_dt_start_cet) AS wk, ts_classification_sequence_position, ts_mrid, AVG(ts_point_price_amount) FROM energy_prices_2c603b GROUP BY 1, 2, 3 ORDER BY 1, 2, 3
+# suggested query: SELECT date_trunc('week', ts_point_dt_start_cet) AS wk, ts_classification_sequence_position, ts_mrid, AVG(ts_point_price_amount) FROM energy_prices_<hash> GROUP BY 1, 2, 3 ORDER BY 1, 2, 3
 ```
 
 Note that `ts_point_dt_start` is UTC (22:00 UTC is midnight in Vienna in summer), while `ts_point_dt_start_cet` holds the same instant in Central European wall-clock time, with daylight saving applied. The server computes it in R because the sandboxed DuckDB cannot load its time-zone extension, and a fixed `+ INTERVAL 2 HOUR` shift is wrong on changeover days. The sample rows show only sequence 2, so the model should filter first, e.g. `WHERE ts_classification_sequence_position = 1 AND ts_mrid = 2`, then group by `ts_point_dt_start_cet`.

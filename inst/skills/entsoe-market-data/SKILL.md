@@ -47,7 +47,7 @@ A data tool does not return the full data. It stores the result in an
 in-memory DuckDB table for this session and returns an envelope:
 
 ```
-# table: energy_prices_70171e
+# table: energy_prices_<hash>
 # rows: 96
 # columns: ..., ts_point_dt_start TIMESTAMP, ts_point_dt_start_cet TIMESTAMP,
 #   ts_point_price_amount DOUBLE, ...
@@ -55,7 +55,7 @@ in-memory DuckDB table for this session and returns an envelope:
 # time: ts_point_dt_start is UTC; ts_point_dt_start_cet is Central European
 #   wall-clock time (CET/CEST, DST handled). ...
 ...
-# suggested query: SELECT ... FROM energy_prices_70171e ...
+# suggested query: SELECT ... FROM energy_prices_<hash> ...
 ```
 
 The few rows printed under the schema are a sample to show the column
@@ -72,7 +72,7 @@ SELECT date_trunc('day', ts_point_dt_start_cet) AS day,
        avg(ts_point_price_amount) AS avg_price,
        min(ts_point_price_amount) AS min_price,
        max(ts_point_price_amount) AS max_price
-FROM energy_prices_70171e
+FROM energy_prices_<hash>
 GROUP BY 1 ORDER BY 1
 ```
 
