@@ -4,6 +4,14 @@ editor_options:
     wrap: 80
 ---
 
+# entsoeapi.mcp (development version)
+
+## Bug fixes
+
+- **The outage tools say how active outages appear in the result.** Only
+  cancelled and withdrawn outages have a `doc_status`; it is empty for active
+  ones, so a filter on "Active" found nothing.
+
 # entsoeapi.mcp 0.7.4
 
 ## Bug fixes

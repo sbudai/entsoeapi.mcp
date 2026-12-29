@@ -24,6 +24,20 @@ period_start_desc <- paste(
 )
 
 
+#' Note on the status codes in the descriptions of the outage tools.
+#'
+#' Only cancelled and withdrawn outages carry a status in the result; a model
+#' filtering on 'Active' would find nothing.
+#'
+#' @noRd
+outage_status_desc <- paste(
+  "doc_status: 'A05' active, 'A09' cancelled, 'A13' withdrawn (omitted =",
+  "active + cancelled). In the result active outages have no status: select",
+  "them WHERE doc_status IS NULL, not = 'Active'. The column is missing when",
+  "all outages are active."
+)
+
+
 # ============================================================
 # EIC Lookup Tools (no date params)
 # ============================================================
@@ -1207,9 +1221,9 @@ tool_outages_gen_units <- tool(
     "unavailability of power plants, or generation unit outage data.",
     "Returns actual ENTSO-E data - do NOT generate synthetic outage records.",
     "Technical: unavailability of generation units (15.1.A&B).",
-    "Max 1-year API limit. doc_status: 'A05' active, 'A09' cancelled, 'A13'",
-    "withdrawn (NULL = active+cancelled). event_nature: 'A53' planned, 'A54'",
-    "unplanned (NULL = both)."
+    "Max 1-year API limit.",
+    outage_status_desc,
+    "event_nature: 'A53' planned, 'A54' unplanned (omitted = both)."
   ),
   arguments = list(
     eic = type_string(
@@ -1263,8 +1277,9 @@ tool_outages_prod_units <- tool(
     "outages or planned maintenance of individual production units.",
     "Returns actual ENTSO-E data - do NOT generate synthetic outage records.",
     "Technical: unavailability of production units (15.1.C&D).",
-    "Max 1-year API limit. doc_status: 'A05' active, 'A09' cancelled, 'A13'",
-    "withdrawn. event_nature: 'A53' planned, 'A54' unplanned."
+    "Max 1-year API limit.",
+    outage_status_desc,
+    "event_nature: 'A53' planned, 'A54' unplanned (omitted = both)."
   ),
   arguments = list(
     eic = type_string(
@@ -1320,8 +1335,9 @@ tool_outages_transmission_grid <- tool(
     "Returns actual ENTSO-E data - do NOT generate synthetic outage records.",
     "Technical: unavailability in the transmission grid (10.1.A&B) on a",
     "border. Max 1-year API limit. Requires both eic_in and eic_out for the",
-    "affected border. doc_status: 'A05' active, 'A09' cancelled, 'A13'",
-    "withdrawn. event_nature: 'A53' planned, 'A54' unplanned."
+    "affected border.",
+    outage_status_desc,
+    "event_nature: 'A53' planned, 'A54' unplanned (omitted = both)."
   ),
   arguments = list(
     eic_in = type_string(

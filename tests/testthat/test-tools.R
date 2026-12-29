@@ -1632,6 +1632,21 @@ testthat::test_that(
 )
 
 
+testthat::test_that(
+  desc = "the outage tools say that active outages have no status",
+  code = {
+    ns <- asNamespace("entsoeapi.mcp")
+    for (name in c("gen_units", "prod_units", "transmission_grid")) {
+      testthat::expect_match(
+        object = ns[[paste0("tool_outages_", name)]]@description,
+        regexp = "doc_status IS NULL, not = 'Active'",
+        fixed = TRUE, info = name
+      )
+    }
+  }
+)
+
+
 # ── two-letter area queries, article numbers, row cap ────────────────────────
 
 testthat::test_that(
