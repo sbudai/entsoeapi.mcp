@@ -20,18 +20,18 @@ matches to the user and ask them to confirm which EIC code to use before
 querying data - many countries have multiple bidding zones. When the
 query resolves to MULTIPLE EICs (e.g. Germany has at least three: DE-LU
 bidding zone ‘10Y1001A1001A82H’, DE control area, and the historical
-DE-AT-LU zone), you MUST present every match with its area_type_code and
-ask the user which to use before calling any downstream tool. Day-ahead
-and intraday PRICES are published per BIDDING ZONE (BZN); LOAD is
-published per CONTROL AREA (CTA); CROSS-BORDER flows and transfer
-capacities are published per BORDER. Pick the EIC whose area_type_code
-matches the domain you need. Trigger phrases: ‘EIC code for Germany’,
-‘what zone is Austria’, ‘find the bidding zone for France’, ‘look up EIC
-for HU’.
+DE-AT-LU zone), you MUST present every match with its
+eic_type_function_list and ask the user which to use before calling any
+downstream tool. Day-ahead and intraday PRICES are published per BIDDING
+ZONE (BZN); LOAD is published per CONTROL AREA (CTA); CROSS-BORDER flows
+and transfer capacities are published per BORDER. Pick the EIC whose
+eic_type_function_list matches the domain you need. Trigger phrases:
+‘EIC code for Germany’, ‘what zone is Austria’, ‘find the bidding zone
+for France’, ‘look up EIC for HU’.
 
 | Argument | Required | Description |
 |----|----|----|
-| `query` | no | Optional filter string, e.g. ‘Germany’, ‘DE’, ‘France’, ‘Bidding Zone’. Case-insensitive match against display name, long name, and country code. |
+| `query` | no | Optional filter string, e.g. ‘Germany’, ‘DE’, ‘France’, ‘Bidding Zone’. Case-insensitive match against display name, long name, and country code. Two letters are taken as a country code: ‘DE’ finds DE_LU, but not ‘Border’. |
 
 ### `party_eic`
 
@@ -80,16 +80,15 @@ Get real electricity consumption / demand data for a European country or
 bidding zone (e.g. Germany, Austria, Hungary, France). Use for any
 request about total load, power demand, electricity consumption, MW load
 profile, or actual/forecast demand. Returns actual ENTSO-E data - do NOT
-generate synthetic load values. Prefer 1-3 day date ranges - 15-min data
-fills the 100-row cap in ~1 day; hourly data allows ~4 days. Max 1-year
-API limit. type: ‘actual’ (6.1.A, default), ‘day_ahead’ (6.1.B),
-‘week_ahead’ (6.1.C), ‘month_ahead’ (6.1.D), ‘year_ahead’ (6.1.E),
-‘margin’ (8.1 year-ahead margin). Use area_eic() to find the EIC code.
+generate synthetic load values. Max 1-year API limit. type: ‘actual’
+(6.1.A, default), ‘day_ahead’ (6.1.B), ‘week_ahead’ (6.1.C),
+‘month_ahead’ (6.1.D), ‘year_ahead’ (6.1.E), ‘margin’ (8.1 year-ahead
+margin). Use area_eic() to find the EIC code.
 
 | Argument | Required | Description |
 |----|----|----|
 | `eic` | yes | EIC code of the bidding zone, e.g. ‘10Y1001A1001A83F’ for Germany. |
-| `period_start` | yes | Start date YYYY-MM-DD (CET). Keep to 1-7 days - data is at 15-min to 1-hour resolution, capped at 100 rows. |
+| `period_start` | yes | Start date YYYY-MM-DD (CET). Ask for the whole period at once, up to one year: the full result is cached for sql_query, however many rows it has. |
 | `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
 | `type` | no | Load series: ‘actual’ (default), ‘day_ahead’, ‘week_ahead’, ‘month_ahead’, ‘year_ahead’, ‘margin’. |
 
@@ -103,20 +102,22 @@ power output by fuel type, fuel mix, renewable generation, solar output,
 wind power output, generation breakdown, or electricity production by
 technology (solar, wind, nuclear, hydro, gas, coal, biomass, etc.).
 Returns actual ENTSO-E data - do NOT generate synthetic generation
-values. Prefer 1-3 day date ranges - 15-min data fills the 100-row cap
-in ~1 day; hourly data allows ~4 days. Max 1-year API limit. type:
-‘actual’ (16.1.B&C per production type, default), ‘wind_solar’ (14.1.D
-wind and solar forecast; see process_type), ‘day_ahead’ (14.1.C
-aggregate forecast), ‘per_unit’ (16.1.A per unit; one API request per
-day, sent in parallel, so keep ranges short), ‘storage’ (16.1.D hydro
-reservoir filling rate). gen_type: optional ENTSO-E production type code
-used with ‘actual’/‘per_unit’, e.g. ‘B01’ Biomass, ‘B16’ Solar. ‘actual’
-and ‘per_unit’ are paginated daily.
+values. Max 1-year API limit. type: ‘actual’ (16.1.B&C per production
+type, default), ‘wind_solar’ (14.1.D wind and solar forecast; see
+process_type), ‘day_ahead’ (14.1.C aggregate forecast), ‘per_unit’
+(16.1.A per unit; one API request per day, sent in parallel, so keep
+ranges short), ‘storage’ (16.1.D hydro reservoir filling rate).
+gen_type: optional ENTSO-E production type code used with
+‘actual’/‘per_unit’, e.g. ‘B01’ Biomass, ‘B16’ Solar. NOTE: ‘actual’ can
+hold consumption, too, e.g. of pumped storage, as a separate series of
+the same production type: in those rows ts_in_bidding_zone_domain_name
+is NULL and ts_out_bidding_zone_domain_name is set. For generation,
+filter WHERE ts_in_bidding_zone_domain_name IS NOT NULL.
 
 | Argument | Required | Description |
 |----|----|----|
 | `eic` | yes | EIC code of the bidding zone or control area. |
-| `period_start` | yes | Start date YYYY-MM-DD (CET). Keep to 1-7 days - data is at 15-min to 1-hour resolution, capped at 100 rows. |
+| `period_start` | yes | Start date YYYY-MM-DD (CET). Ask for the whole period at once, up to one year: the full result is cached for sql_query, however many rows it has. |
 | `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
 | `type` | no | Generation series: ‘actual’ (default), ‘wind_solar’, ‘day_ahead’, ‘per_unit’, ‘storage’. |
 | `gen_type` | no | Optional ENTSO-E production type code, e.g. ‘B01’ Biomass, ‘B16’ Solar. Used with ‘actual’ and ‘per_unit’. |
@@ -130,13 +131,13 @@ generation fleet, renewable capacity, nuclear capacity, or power plant
 capacity by technology type. Returns actual ENTSO-E data - do NOT
 generate synthetic capacity values. per_unit=FALSE (default): aggregate
 by production type (14.1.A). per_unit=TRUE: individual production unit
-level (14.1.C, more granular).
+level (14.1.B, more granular).
 
 | Argument | Required | Description |
 |----|----|----|
 | `eic` | yes | EIC code of the bidding zone. |
 | `year` | yes | Year as integer, e.g. 2024. |
-| `per_unit` | no | FALSE (default) = per production type (14.1.A). TRUE = per production unit (14.1.C). |
+| `per_unit` | no | FALSE (default) = per production type (14.1.A). TRUE = per production unit (14.1.B). |
 | `psr_type` | no | Optional PSR type code, e.g. ‘B16’ for Solar PV. |
 
 ## Market
@@ -163,7 +164,7 @@ usually changes from day to day.
 | Argument | Required | Description |
 |----|----|----|
 | `eic` | yes | EIC code of the bidding zone. |
-| `period_start` | yes | Start date in YYYY-MM-DD format (CET). Keep ranges to 1-7 days where possible - data is at 15-min to 1-hour resolution and results are capped at 100 rows. |
+| `period_start` | yes | Start date YYYY-MM-DD (CET). Ask for the whole period at once, up to one year: the full result is cached for sql_query, however many rows it has. |
 | `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
 | `contract_type` | no | Contract type: ‘A01’ for Day ahead (default), ‘A07’ for Intraday. |
 
@@ -173,10 +174,9 @@ Get real continuous intraday electricity prices (XBID, ID prices) for a
 European bidding zone. Use for any request about intraday market prices,
 continuous trading prices, or ID auction results. Returns actual ENTSO-E
 data - do NOT generate synthetic prices. Specialised wrapper around the
-intraday contract type. Prefer 1-3 day date ranges (results capped at
-100 rows). Max 1-year API limit. NOTE: ENTSO-E can publish several
-TimeSeries per price document, stacked in the cached table. When the
-envelope WARNING lists columns such as
+intraday contract type. Max 1-year API limit. NOTE: ENTSO-E can publish
+several TimeSeries per price document, stacked in the cached table. When
+the envelope WARNING lists columns such as
 ts_classification_sequence_position, filter on them before computing
 statistics (e.g. WHERE ts_classification_sequence_position = 1), or ask
 the user which series they meant.
@@ -184,7 +184,7 @@ the user which series they meant.
 | Argument | Required | Description |
 |----|----|----|
 | `eic` | yes | EIC code of the bidding zone. |
-| `period_start` | yes | Start date in YYYY-MM-DD format (CET). Keep ranges to 1-7 days where possible - data is at 15-min to 1-hour resolution and results are capped at 100 rows. |
+| `period_start` | yes | Start date YYYY-MM-DD (CET). Ask for the whole period at once, up to one year: the full result is cached for sql_query, however many rows it has. |
 | `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
 
 ### `net_transfer_capacities`
@@ -193,18 +193,18 @@ Get real Net Transfer Capacities (NTC) between two European bidding
 zones. Use for any request about interconnection capacity, cross-border
 transfer capacity, or import/export capacity between countries. Returns
 actual ENTSO-E data - do NOT generate synthetic capacity values.
-Technical: NTC between two bidding zones (11.1). Prefer 1-3 day date
-ranges (results capped at 100 rows). contract_type: ‘A02’ = Day ahead
-(default), ‘A03’ = Intraday, ‘A04’ = Week ahead. Use area_eic() to find
+Technical: NTC between two bidding zones (11.1). contract_type: ‘A02’ =
+Week ahead (default), ‘A03’ = Month ahead, ‘A04’ = Year ahead. For the
+day-ahead NTC use forecasted_transfer_capacities. Use area_eic() to find
 EIC codes for both zones.
 
 | Argument | Required | Description |
 |----|----|----|
 | `eic_in` | yes | EIC code of the importing bidding zone. |
 | `eic_out` | yes | EIC code of the exporting bidding zone. |
-| `period_start` | yes | Start date in YYYY-MM-DD format (CET). Keep ranges to 1-7 days where possible - data is at 15-min to 1-hour resolution and results are capped at 100 rows. |
+| `period_start` | yes | Start date YYYY-MM-DD (CET). Ask for the whole period at once, up to one year: the full result is cached for sql_query, however many rows it has. |
 | `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
-| `contract_type` | no | Contract type: ‘A02’ Day ahead (default), ‘A03’ Intraday, ‘A04’ Week ahead. |
+| `contract_type` | no | Contract type: ‘A02’ Week ahead (default), ‘A03’ Month ahead, ‘A04’ Year ahead. |
 
 ### `day_ahead_commercial_sched`
 
@@ -212,15 +212,14 @@ Get real day-ahead commercial schedules (nominations) between two
 European bidding zones. Use for requests about DACF schedules,
 commercial nominations, or scheduled cross-border exchanges. Returns
 actual ENTSO-E data - do NOT generate synthetic schedule values.
-Technical: day-ahead commercial schedules (12.1.F). Prefer 1-3 day date
-ranges (results capped at 100 rows). Max 1-year API limit. Use
-area_eic() to find EIC codes.
+Technical: day-ahead commercial schedules (12.1.F). Max 1-year API
+limit. Use area_eic() to find EIC codes.
 
 | Argument | Required | Description |
 |----|----|----|
 | `eic_in` | yes | EIC code of the importing bidding zone. |
 | `eic_out` | yes | EIC code of the exporting bidding zone. |
-| `period_start` | yes | Start date in YYYY-MM-DD format (CET). Keep ranges to 1-7 days where possible - data is at 15-min to 1-hour resolution and results are capped at 100 rows. |
+| `period_start` | yes | Start date YYYY-MM-DD (CET). Ask for the whole period at once, up to one year: the full result is cached for sql_query, however many rows it has. |
 | `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
 
 ### `explicit_offered_transfer_capacities`
@@ -230,14 +229,13 @@ auctions (annual, monthly) between two European bidding zones. Use for
 requests about explicit capacity auctions, long-term transmission
 rights, or offered ATC from auctions. Returns actual ENTSO-E data - do
 NOT generate synthetic capacity values. Technical: explicit offered
-transfer capacities (12.1.A). Prefer 1-3 day date ranges (results capped
-at 100 rows). contract_type: ‘A01’ = Day ahead (default).
+transfer capacities (11.1). contract_type: ‘A01’ = Day ahead (default).
 
 | Argument | Required | Description |
 |----|----|----|
 | `eic_in` | yes | EIC code of the importing bidding zone. |
 | `eic_out` | yes | EIC code of the exporting bidding zone. |
-| `period_start` | yes | Start date in YYYY-MM-DD format (CET). Keep ranges to 1-7 days where possible - data is at 15-min to 1-hour resolution and results are capped at 100 rows. |
+| `period_start` | yes | Start date YYYY-MM-DD (CET). Ask for the whole period at once, up to one year: the full result is cached for sql_query, however many rows it has. |
 | `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
 | `contract_type` | no | Contract type, default ‘A01’ (Day ahead). |
 
@@ -247,30 +245,29 @@ Get real flow-based market coupling (FBMC) allocation results for the
 CWE or Core region. Use for requests about flow-based allocations, FB MC
 results, Core region capacity, or CWE flow-based data. Returns actual
 ENTSO-E data - do NOT generate synthetic allocation values. Technical:
-flow-based allocations (12.1.B) for the CWE/Core region. Prefer 1-3 day
-date ranges (results capped at 100 rows). process_type: ‘A43’ = Day
-ahead (default), ‘A32’ = Intraday.
+flow-based allocations (11.1.B) for the CWE/Core region. process_type:
+‘A43’ = Day ahead (default), ‘A44’ = Intraday, ‘A32’ = Month ahead,
+‘A33’ = Year ahead.
 
 | Argument | Required | Description |
 |----|----|----|
 | `eic` | yes | EIC code of the bidding zone (CWE/Core region). |
-| `period_start` | yes | Start date in YYYY-MM-DD format (CET). Keep ranges to 1-7 days where possible - data is at 15-min to 1-hour resolution and results are capped at 100 rows. |
+| `period_start` | yes | Start date YYYY-MM-DD (CET). Ask for the whole period at once, up to one year: the full result is cached for sql_query, however many rows it has. |
 | `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
-| `process_type` | no | Process type: ‘A43’ Day ahead (default), ‘A32’ Intraday. |
+| `process_type` | no | Process type: ‘A43’ Day ahead (default), ‘A44’ Intraday, ‘A32’ Month ahead, ‘A33’ Year ahead. |
 
 ### `congestion_income`
 
 Get real congestion income (congestion rent) for a bidding zone border.
 Use for requests about congestion revenue, auctioning income, or
 transmission congestion rent. Returns actual ENTSO-E data - do NOT
-generate synthetic values. Technical: congestion income (12.1.G). Prefer
-1-3 day date ranges (results capped at 100 rows). contract_type: ‘A01’ =
-Day ahead (default).
+generate synthetic values. Technical: congestion income (12.1.E).
+contract_type: ‘A01’ = Day ahead (default).
 
 | Argument | Required | Description |
 |----|----|----|
 | `eic` | yes | EIC code of the bidding zone. |
-| `period_start` | yes | Start date in YYYY-MM-DD format (CET). Keep ranges to 1-7 days where possible - data is at 15-min to 1-hour resolution and results are capped at 100 rows. |
+| `period_start` | yes | Start date YYYY-MM-DD (CET). Ask for the whole period at once, up to one year: the full result is cached for sql_query, however many rows it has. |
 | `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
 | `contract_type` | no | Contract type, default ‘A01’ (Day ahead). |
 
@@ -281,18 +278,17 @@ Get real allocated transfer capacities on borders with third countries
 about third-country capacity auctions or non-EU interconnection
 capacity. Returns actual ENTSO-E data - do NOT generate synthetic
 capacity values. Technical: allocated transfer capacities for
-third-country borders (12.1.C). Prefer 1-3 day date ranges (results
-capped at 100 rows). auction_category: ‘A01’ Annual, ‘A02’ Monthly,
-‘A03’ Weekly, ‘A04’ Daily (default).
+third-country borders (12.1.H). auction_category: ‘A01’ Base, ‘A02’
+Peak, ‘A03’ Off peak, ‘A04’ Hourly (default).
 
 | Argument | Required | Description |
 |----|----|----|
 | `eic_in` | yes | EIC code of the importing bidding zone. |
 | `eic_out` | yes | EIC code of the exporting bidding zone. |
-| `period_start` | yes | Start date in YYYY-MM-DD format (CET). Keep ranges to 1-7 days where possible - data is at 15-min to 1-hour resolution and results are capped at 100 rows. |
+| `period_start` | yes | Start date YYYY-MM-DD (CET). Ask for the whole period at once, up to one year: the full result is cached for sql_query, however many rows it has. |
 | `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
 | `contract_type` | no | Contract type, default ‘A01’ (Day ahead). |
-| `auction_category` | no | Auction category: ‘A01’ Annual, ‘A02’ Monthly, ‘A03’ Weekly, ‘A04’ Daily (default). |
+| `auction_category` | no | Auction category: ‘A01’ Base, ‘A02’ Peak, ‘A03’ Off peak, ‘A04’ Hourly (default). |
 
 ## Transmission
 
@@ -303,14 +299,13 @@ Use for any request about actual cross-border flows, measured
 imports/exports, physical interconnection flows, or electricity transfer
 between countries. Returns actual ENTSO-E data - do NOT generate
 synthetic flow values. Technical: physical cross-border flows (12.1.G).
-Prefer 1-3 day date ranges (results capped at 100 rows). Max 1-year API
-limit. Use area_eic() to find EIC codes.
+Max 1-year API limit. Use area_eic() to find EIC codes.
 
 | Argument | Required | Description |
 |----|----|----|
 | `eic_in` | yes | EIC code of the importing bidding zone. |
 | `eic_out` | yes | EIC code of the exporting bidding zone. |
-| `period_start` | yes | Start date in YYYY-MM-DD format (CET). Keep ranges to 1-7 days where possible - data is at 15-min to 1-hour resolution and results are capped at 100 rows. |
+| `period_start` | yes | Start date YYYY-MM-DD (CET). Ask for the whole period at once, up to one year: the full result is cached for sql_query, however many rows it has. |
 | `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
 
 ### `total_commercial_sched`
@@ -319,14 +314,13 @@ Get real total commercial schedules between two European bidding zones.
 Use for requests about total scheduled exchanges, net commercial
 nominations, or aggregated cross-border schedules. Returns actual
 ENTSO-E data - do NOT generate synthetic schedule values. Technical:
-total commercial schedules (12.1.F). Prefer 1-3 day date ranges (results
-capped at 100 rows). Max 1-year API limit.
+total commercial schedules (12.1.F). Max 1-year API limit.
 
 | Argument | Required | Description |
 |----|----|----|
 | `eic_in` | yes | EIC code of the importing bidding zone. |
 | `eic_out` | yes | EIC code of the exporting bidding zone. |
-| `period_start` | yes | Start date in YYYY-MM-DD format (CET). Keep ranges to 1-7 days where possible - data is at 15-min to 1-hour resolution and results are capped at 100 rows. |
+| `period_start` | yes | Start date YYYY-MM-DD (CET). Ask for the whole period at once, up to one year: the full result is cached for sql_query, however many rows it has. |
 | `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
 
 ### `net_positions`
@@ -335,14 +329,13 @@ Get real net positions (net export/import balance) for a European
 bidding zone. Use for requests about net export position, net import
 position, bidding zone balance, or export surplus/import deficit.
 Returns actual ENTSO-E data - do NOT generate synthetic position values.
-Technical: net positions (12.1.H). Prefer 1-3 day date ranges (results
-capped at 100 rows). Max 1-year API limit. contract_type: ‘A01’ = Day
-ahead (default), ‘A07’ = Intraday.
+Technical: net positions (12.1.E). Max 1-year API limit. contract_type:
+‘A01’ = Day ahead (default), ‘A07’ = Intraday.
 
 | Argument | Required | Description |
 |----|----|----|
 | `eic` | yes | EIC code of the bidding zone. |
-| `period_start` | yes | Start date in YYYY-MM-DD format (CET). Keep ranges to 1-7 days where possible - data is at 15-min to 1-hour resolution and results are capped at 100 rows. |
+| `period_start` | yes | Start date YYYY-MM-DD (CET). Ask for the whole period at once, up to one year: the full result is cached for sql_query, however many rows it has. |
 | `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
 | `contract_type` | no | Contract type: ‘A01’ Day ahead (default), ‘A07’ Intraday. |
 
@@ -353,17 +346,16 @@ Capacity) between two European bidding zones. Use for requests about
 ATC, forecasted interconnection capacity, or available cross-border
 transmission capacity. Returns actual ENTSO-E data - do NOT generate
 synthetic capacity values. Technical: forecasted transfer capacities
-(11.1). Prefer 1-3 day date ranges (results capped at 100 rows).
-market_agreement_type: ‘A01’ = Day ahead (default), ‘A02’ = Total
-capacity.
+(11.1). market_agreement_type: ‘A01’ = Day ahead (default), ‘A02’ = Week
+ahead, ‘A03’ = Month ahead, ‘A04’ = Year ahead.
 
 | Argument | Required | Description |
 |----|----|----|
 | `eic_in` | yes | EIC code of the importing bidding zone. |
 | `eic_out` | yes | EIC code of the exporting bidding zone. |
-| `period_start` | yes | Start date in YYYY-MM-DD format (CET). Keep ranges to 1-7 days where possible - data is at 15-min to 1-hour resolution and results are capped at 100 rows. |
+| `period_start` | yes | Start date YYYY-MM-DD (CET). Ask for the whole period at once, up to one year: the full result is cached for sql_query, however many rows it has. |
 | `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
-| `market_agreement_type` | no | Market agreement type: ‘A01’ Day ahead (default), ‘A02’ Total capacity. |
+| `market_agreement_type` | no | Market agreement type: ‘A01’ Day ahead (default), ‘A02’ Week ahead, ‘A03’ Month ahead, ‘A04’ Year ahead. |
 
 ## Congestion management
 
@@ -384,14 +376,15 @@ monthly amounts in ts_point_congestion_cost_price_amount, currency in
 ts_currency_unit_name (EUR, HUF, …), one series per
 ts_business_type_def: ‘System Operator redispatching’, ‘Counter trade’,
 ‘Congestion costs’ (the total of the other two, do not add it to them);
-needs eic; ranges up to 1 year are fine). Prefer 1-3 day ranges for the
-15-min types. A result with reason_code 999 means ENTSO-E has no data
-for that area/border and period.
+needs eic; ranges up to 1 year are fine). ENTSO-E refuses a
+redispatching request with more than 100 series: ask for a shorter range
+then. A result with reason_code 999 means ENTSO-E has no data for that
+area/border and period.
 
 | Argument | Required | Description |
 |----|----|----|
 | `eic` | no | EIC code of the control area, e.g. ‘10YDE-EON——1’ for TenneT DE or ‘10YNL———-L’ for the Netherlands. Used with ‘redispatching_internal’ and ‘costs’. |
-| `period_start` | yes | Start date YYYY-MM-DD (CET). Keep to 1-3 days for the 15-min types; use months to a year for ‘costs’. |
+| `period_start` | yes | Start date YYYY-MM-DD (CET). A few days for redispatching (at most 100 series per request), months to a year for ‘costs’. |
 | `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
 | `type` | no | Series: ‘redispatching_internal’ (default), ‘redispatching_cross_border’, ‘countertrading’, ‘costs’. |
 | `eic_in` | no | EIC code of the in area. Used with ‘redispatching_cross_border’ and ‘countertrading’. |
@@ -407,16 +400,15 @@ Transparency Platform. Use for requests about forced outages, planned
 maintenance of generation units, nuclear outages, REMIT reports,
 unavailability of power plants, or generation unit outage data. Returns
 actual ENTSO-E data - do NOT generate synthetic outage records.
-Technical: unavailability of generation units (15.1.A&B). Prefer 1-3 day
-date ranges (results capped at 100 rows). Max 1-year API limit.
-doc_status: ‘A05’ active, ‘A09’ cancelled, ‘A13’ withdrawn (NULL =
-active+cancelled). event_nature: ‘A53’ planned, ‘A54’ unplanned (NULL =
-both).
+Technical: unavailability of generation units (15.1.A&B). Max 1-year API
+limit. doc_status: ‘A05’ active, ‘A09’ cancelled, ‘A13’ withdrawn (NULL
+= active+cancelled). event_nature: ‘A53’ planned, ‘A54’ unplanned (NULL
+= both).
 
 | Argument | Required | Description |
 |----|----|----|
 | `eic` | yes | EIC code of the bidding zone or control area. |
-| `period_start` | yes | Start date in YYYY-MM-DD format (CET). Keep ranges to 1-7 days where possible - data is at 15-min to 1-hour resolution and results are capped at 100 rows. |
+| `period_start` | yes | Start date YYYY-MM-DD (CET). Ask for the whole period at once, up to one year: the full result is cached for sql_query, however many rows it has. |
 | `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
 | `doc_status` | no | Document status filter: ‘A05’ active, ‘A09’ cancelled, ‘A13’ withdrawn. |
 | `event_nature` | no | Event nature: ‘A53’ planned maintenance, ‘A54’ unplanned outage. |
@@ -427,15 +419,14 @@ Get real production unit unavailability reports (REMIT notifications)
 from the ENTSO-E Transparency Platform. Use for requests about forced
 outages or planned maintenance of individual production units. Returns
 actual ENTSO-E data - do NOT generate synthetic outage records.
-Technical: unavailability of production units (15.1.C&D). Prefer 1-3 day
-date ranges (results capped at 100 rows). Max 1-year API limit.
-doc_status: ‘A05’ active, ‘A09’ cancelled, ‘A13’ withdrawn.
+Technical: unavailability of production units (15.1.C&D). Max 1-year API
+limit. doc_status: ‘A05’ active, ‘A09’ cancelled, ‘A13’ withdrawn.
 event_nature: ‘A53’ planned, ‘A54’ unplanned.
 
 | Argument | Required | Description |
 |----|----|----|
 | `eic` | yes | EIC code of the bidding zone or control area. |
-| `period_start` | yes | Start date in YYYY-MM-DD format (CET). Keep ranges to 1-7 days where possible - data is at 15-min to 1-hour resolution and results are capped at 100 rows. |
+| `period_start` | yes | Start date YYYY-MM-DD (CET). Ask for the whole period at once, up to one year: the full result is cached for sql_query, however many rows it has. |
 | `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
 | `doc_status` | no | Document status filter: ‘A05’ active, ‘A09’ cancelled, ‘A13’ withdrawn. |
 | `event_nature` | no | Event nature: ‘A53’ planned maintenance, ‘A54’ unplanned outage. |
@@ -446,17 +437,16 @@ Get real transmission grid unavailability reports on a specific border.
 Use for requests about grid outages, line outages, transmission
 maintenance, interconnection outages, or REMIT grid reports. Returns
 actual ENTSO-E data - do NOT generate synthetic outage records.
-Technical: unavailability in the transmission grid (15.1.A&B) on a
-border. Prefer 1-3 day date ranges (results capped at 100 rows). Max
-1-year API limit. Requires both eic_in and eic_out for the affected
-border. doc_status: ‘A05’ active, ‘A09’ cancelled, ‘A13’ withdrawn.
-event_nature: ‘A53’ planned, ‘A54’ unplanned.
+Technical: unavailability in the transmission grid (10.1.A&B) on a
+border. Max 1-year API limit. Requires both eic_in and eic_out for the
+affected border. doc_status: ‘A05’ active, ‘A09’ cancelled, ‘A13’
+withdrawn. event_nature: ‘A53’ planned, ‘A54’ unplanned.
 
 | Argument | Required | Description |
 |----|----|----|
 | `eic_in` | yes | EIC code of the importing side of the affected border. |
 | `eic_out` | yes | EIC code of the exporting side of the affected border. |
-| `period_start` | yes | Start date in YYYY-MM-DD format (CET). Keep ranges to 1-7 days where possible - data is at 15-min to 1-hour resolution and results are capped at 100 rows. |
+| `period_start` | yes | Start date YYYY-MM-DD (CET). Ask for the whole period at once, up to one year: the full result is cached for sql_query, however many rows it has. |
 | `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
 | `doc_status` | no | Document status filter: ‘A05’ active, ‘A09’ cancelled, ‘A13’ withdrawn. |
 | `event_nature` | no | Event nature: ‘A53’ planned maintenance, ‘A54’ unplanned outage. |
@@ -469,13 +459,13 @@ Get real imbalance settlement prices for a European scheduling area. Use
 for requests about balancing prices, system price, imbalance settlement
 price, BRP settlement price, or balancing energy cost. Returns actual
 ENTSO-E data - do NOT generate synthetic price values. Technical:
-imbalance prices (17.1.D). Prefer 1-3 day date ranges (results capped at
-100 rows). Max 1-year API limit. Use area_eic() to find the EIC code.
+imbalance prices (17.1.G). Max 1-year API limit. Use area_eic() to find
+the EIC code.
 
 | Argument | Required | Description |
 |----|----|----|
 | `eic` | yes | EIC code of the scheduling/control area. |
-| `period_start` | yes | Start date in YYYY-MM-DD format (CET). Keep ranges to 1-7 days where possible - data is at 15-min to 1-hour resolution and results are capped at 100 rows. |
+| `period_start` | yes | Start date YYYY-MM-DD (CET). Ask for the whole period at once, up to one year: the full result is cached for sql_query, however many rows it has. |
 | `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
 
 ### `imbalance_volumes`
@@ -484,13 +474,12 @@ Get real imbalance volumes for a European scheduling area. Use for
 requests about system imbalance, total balancing volumes, TSO activation
 volumes, or balancing energy volumes. Returns actual ENTSO-E data - do
 NOT generate synthetic volume values. Technical: imbalance volumes
-(17.1.C). Prefer 1-3 day date ranges (results capped at 100 rows). Max
-1-year API limit.
+(17.1.H). Max 1-year API limit.
 
 | Argument | Required | Description |
 |----|----|----|
 | `eic` | yes | EIC code of the scheduling/control area. |
-| `period_start` | yes | Start date in YYYY-MM-DD format (CET). Keep ranges to 1-7 days where possible - data is at 15-min to 1-hour resolution and results are capped at 100 rows. |
+| `period_start` | yes | Start date YYYY-MM-DD (CET). Ask for the whole period at once, up to one year: the full result is cached for sql_query, however many rows it has. |
 | `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
 
 ### `contracted_reserves`
@@ -501,18 +490,20 @@ area. Use for requests about FCR (Frequency Containment Reserves), aFRR
 (Replacement Reserves), procured balancing capacity, or balancing
 reserve procurement results. Returns actual ENTSO-E data - do NOT
 generate synthetic reserve values. Technical: contracted balancing
-reserves (17.1.B). Prefer 1-3 day date ranges (results capped at 100
-rows). market_agreement_type (required): ‘A01’ Daily, ‘A02’ Weekly,
-‘A03’ Monthly, ‘A04’ Yearly, ‘A06’ Long-term, ‘A13’ Intraday.
-process_type (optional): ‘A46’ FCR, ‘A47’ mFRR, ‘A51’ aFRR, ‘A52’ RR.
+reserves (17.1.B&C). A contract that touches the period is returned as a
+whole, so rows can lie outside the requested days: filter on
+ts_point_dt_start_cet. market_agreement_type (required): ‘A01’ Daily,
+‘A02’ Weekly, ‘A03’ Monthly, ‘A04’ Yearly, ‘A06’ Long-term, ‘A13’
+Hourly. process_type (optional): ‘A52’ FCR, ‘A51’ aFRR, ‘A47’ mFRR,
+‘A46’ RR.
 
 | Argument | Required | Description |
 |----|----|----|
 | `eic` | yes | EIC code of the scheduling/control area. |
-| `market_agreement_type` | yes | Required. Agreement type: ‘A01’ Daily, ‘A02’ Weekly, ‘A03’ Monthly, ‘A04’ Yearly, ‘A06’ Long-term, ‘A13’ Intraday. |
-| `period_start` | yes | Start date in YYYY-MM-DD format (CET). Keep ranges to 1-7 days where possible - data is at 15-min to 1-hour resolution and results are capped at 100 rows. |
+| `market_agreement_type` | yes | Required. Agreement type: ‘A01’ Daily, ‘A02’ Weekly, ‘A03’ Monthly, ‘A04’ Yearly, ‘A06’ Long-term, ‘A13’ Hourly. |
+| `period_start` | yes | Start date YYYY-MM-DD (CET). Ask for the whole period at once, up to one year: the full result is cached for sql_query, however many rows it has. |
 | `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
-| `process_type` | no | Optional reserve type: ‘A46’ FCR, ‘A47’ mFRR, ‘A51’ aFRR, ‘A52’ RR. |
+| `process_type` | no | Optional reserve type: ‘A52’ FCR, ‘A51’ aFRR, ‘A47’ mFRR, ‘A46’ RR. |
 
 ### `balancing`
 
@@ -559,9 +550,11 @@ eic_out): ‘border_volumes’ (IF 3.10/3.16/3.17 volumes from eic_out
 (default), ‘A51’ aFRR, ‘A60’/‘A61’ mFRR; at most 1 day),
 ‘border_capacity_limit’ (IF 4.3/4.4 limits on a border between LFC or
 scheduling areas; process_type ‘A51’ aFRR (default), ‘A47’ mFRR, ‘A63’
-imbalance netting). Not every TSO publishes every series: a result with
-reason_code 999 means ENTSO-E has no data for that area and period, so
-try a neighbouring area or another process_type.
+imbalance netting). ‘procured_capacity’ returns a contract that touches
+the period as a whole, so rows can lie outside the requested days:
+filter on ts_point_dt_start_cet. Not every TSO publishes every series: a
+result with reason_code 999 means ENTSO-E has no data for that area and
+period, so try a neighbouring area or another process_type.
 
 | Argument | Required | Description |
 |----|----|----|
@@ -635,6 +628,6 @@ not set up, pass the message on to the user.
 |----|----|----|
 | `file_name` | yes | Plain file name, no folders: letters, digits, ‘.’, ’\_‘,’-’. The extension of format is added when missing. Example: “de_lu_day_ahead_2025”. |
 | `table` | no | Cached table to export as a whole. |
-| `sql` | no | DuckDB query whose result is exported, instead of table. Example: “SELECT ts_point_dt_start_cet, ts_point_price_amount FROM energy_prices_2c603b WHERE ts_classification_sequence_position = 1 ORDER BY 1”. |
+| `sql` | no | DuckDB query whose result is exported, instead of table. Example: “SELECT ts_point_dt_start_cet, ts_point_price_amount FROM energy_prices\_ WHERE ts_classification_sequence_position = 1 ORDER BY 1”. |
 | `format` | no | “csv” (default; opens in any spreadsheet) or “parquet” (smaller and typed; for Python, R, DuckDB or Power BI). |
 | `overwrite` | no | Replace an existing file of that name (default false). |

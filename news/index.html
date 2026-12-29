@@ -25,7 +25,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">entsoeapi.mcp</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.3</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.4</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -48,9 +48,38 @@
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Changelog</h1>
-      <small>Source: <a href="https://github.com/sbudai/entsoeapi.mcp/blob/v0.7.3/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
+      <small>Source: <a href="https://github.com/sbudai/entsoeapi.mcp/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.7.4" id="entsoeapimcp-074">entsoeapi.mcp 0.7.4<a class="anchor" aria-label="anchor" href="#entsoeapimcp-074"></a></h2>
+<div class="section level3">
+<h3 id="bug-fixes-0-7-4">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-0-7-4"></a></h3>
+<ul><li><p><strong><code>contracted_reserves</code> describes its codes correctly.</strong> Its description had FCR and RR the wrong way round, so a request for FCR could fetch replacement reserves. <code>A52</code> is FCR and <code>A46</code> is RR; <code>A13</code> is an hourly agreement, not an intraday one.</p></li>
+<li><p><strong>Four more tools describe their codes correctly.</strong> <code>net_transfer_capacities</code> offers the week-ahead (<code>A02</code>, the default), month-ahead (<code>A03</code>) and year-ahead (<code>A04</code>) capacities; it called them day-ahead, intraday and week-ahead. In <code>forecasted_transfer_capacities</code>, <code>A02</code> is week ahead, not total capacity. In <code>flow_based_allocations</code>, intraday is <code>A44</code>; <code>A32</code> is month ahead. The auction categories of <code>allocated_transfer_capacities_3rd_countries</code> are base, peak, off peak and hourly.</p></li>
+<li><p><strong>Results keep the direction, the reason and the status</strong> when every row has the same value. Such columns were dropped as uninformative, so a result with only downward volumes did not say so.</p></li>
+<li><p><strong>A failed download of the EIC codes is reported as such</strong> instead of as “(no data)” or “invalid ‘length’ argument”.</p></li>
+<li><p><strong><code>get_news</code> returns the text when a single item is requested.</strong></p></li>
+<li><p><strong><code>list_tables</code> and <code>describe_table</code> accept every table name</strong>, including one that needs quotes, such as <code>"my-table"</code>.</p></li>
+<li><p><strong><code>sql_query</code> prints midnight as <code>2026-01-01 00:00:00</code></strong>, not as a bare date.</p></li>
+<li><p><strong>The suggested query keeps the series apart.</strong> It averaged over all of them, although the warning above it said to filter. It now groups by the columns that the warning lists, and these include the production type, the direction and the price category. A list of more than 10 values ends with <code>...</code>.</p></li>
+<li><p><strong>Consumption is told apart from generation.</strong> <code>gen_time_series</code> returns what a production type consumed, e.g. pumped storage, as a second series, which halved the averages of Austria. The tool, the result and the skill say so, and the suggested query leaves it out.</p></li>
+<li><p><strong>Rows outside the requested period are pointed out</strong>, with the filter to remove them. ENTSO-E returns whole contracts, e.g. in <code>contracted_reserves</code> and the procured capacity of <code>balancing</code>.</p></li>
+<li><p><strong>Equal start and end dates are explained</strong> instead of returning “(no data)”: the end date is exclusive, and the message names the date to pass.</p></li>
+<li><p><strong><code>area_eic</code> and the other EIC tools take two letters as a country code.</strong> “DE” matched every “Border”, so the list was cut at 200 rows; “UK” found Ukraine. The areas named after the code come first, and UK and GB find each other.</p></li>
+<li><p><strong>Ten article numbers are corrected</strong> in the tool descriptions and the README, e.g. imbalance prices are 17.1.G.</p></li>
+<li><p><strong>The tools no longer ask for short periods because of a 100-row cap.</strong> Only <code>sql_query</code> has one; the data tools cache their full result.</p></li>
+<li><p><strong>An optional argument sent as <code>null</code> takes its default</strong> instead of failing with “EXPR must be a length 1 vector”.</p></li>
+<li><p><strong><code>sql_query</code> prints list and struct columns</strong>, e.g. as <code>[1, 2]</code>.</p></li>
+</ul><p>The following fixes are in entsoeapi 1.3.6, which is now required:</p>
+<ul><li><p><strong>Points are no longer repeated for each reason of their series.</strong> Sums came out too high, e.g. in the redispatching data of <code>congestion_management</code>. All the reasons are listed in one cell, separated by <code>" | "</code>.</p></li>
+<li><p><strong><code>ts_mrid</code> identifies one series in long results</strong>, e.g. the procured capacity of <code>balancing</code>. ENTSO-E numbers the series of every page of an answer from 1 again, so one id stood for several series.</p></li>
+<li><p><strong>The first calls of a day no longer fail.</strong> Once the stored EIC codes were more than a day old, calls failed with errors such as “argument is of length zero” until one of the retries worked.</p></li>
+<li><p><strong>Outages say when each capacity level starts</strong>, in the new column <code>ts_available_period_point_dt_start</code> (UTC). An outage with several levels returned them without any time.</p></li>
+<li><p><strong>The status of an outage is translated correctly</strong>: <code>A09</code> is “Cancelled”, not “Finalised schedule”.</p></li>
+<li><p><strong>A period may start on 29 February.</strong></p></li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.7.3" id="entsoeapimcp-073">entsoeapi.mcp 0.7.3<a class="anchor" aria-label="anchor" href="#entsoeapimcp-073"></a></h2>
 <div class="section level3">

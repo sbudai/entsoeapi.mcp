@@ -41,7 +41,7 @@
 
     <a class="navbar-brand me-2" href="index.html">entsoeapi.mcp</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.3</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.4</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -522,7 +522,7 @@
 </tr>
 <tr>
 <td><code>TRUE</code></td>
-<td>14.1.C</td>
+<td>14.1.B</td>
 <td>individual production unit level</td>
 </tr>
 </tbody>
@@ -565,22 +565,22 @@
 </tr>
 <tr>
 <td><code>explicit_offered_transfer_capacities</code></td>
-<td>12.1.A</td>
+<td>11.1</td>
 <td>Explicit offered transfer capacities</td>
 </tr>
 <tr>
 <td><code>flow_based_allocations</code></td>
-<td>12.1.B</td>
+<td>11.1.B</td>
 <td>Flow-based allocations for CWE/Core region</td>
 </tr>
 <tr>
 <td><code>congestion_income</code></td>
-<td>12.1.G</td>
+<td>12.1.E</td>
 <td>Congestion income</td>
 </tr>
 <tr>
 <td><code>allocated_transfer_capacities_3rd_countries</code></td>
-<td>12.1.C</td>
+<td>12.1.H</td>
 <td>Allocated transfer capacities on third-country borders</td>
 </tr>
 </tbody>
@@ -613,7 +613,7 @@
 </tr>
 <tr>
 <td><code>net_positions</code></td>
-<td>12.1.H</td>
+<td>12.1.E</td>
 <td>Net positions</td>
 </tr>
 <tr>
@@ -693,7 +693,7 @@
 </tr>
 <tr>
 <td><code>outages_transmission_grid</code></td>
-<td>15.1.A&amp;B</td>
+<td>10.1.A&amp;B</td>
 <td>Unavailability in the transmission grid</td>
 </tr>
 </tbody>
@@ -716,17 +716,17 @@
 <tbody>
 <tr>
 <td><code>imbalance_prices</code></td>
-<td>17.1.D</td>
+<td>17.1.G</td>
 <td>Imbalance prices</td>
 </tr>
 <tr>
 <td><code>imbalance_volumes</code></td>
-<td>17.1.C</td>
+<td>17.1.H</td>
 <td>Imbalance volumes</td>
 </tr>
 <tr>
 <td><code>contracted_reserves</code></td>
-<td>17.1.B</td>
+<td>17.1.B&amp;C</td>
 <td>Contracted balancing reserves</td>
 </tr>
 </tbody>
@@ -852,8 +852,8 @@
 </tr>
 </tbody>
 </table>
-<p>Every time-series tool inserts its full result into an in-memory DuckDB table and returns an envelope. The envelope tells the model — in every call — that statistics must be computed via <code>sql_query</code>, never from the schema sample, and warns when several <code>TimeSeries</code> are stacked together in one cached table. This is the real envelope for Austrian day-ahead prices on 12 October 2026: one day of 15-minute prices, but 288 rows, because the document holds classification sequence 2, sequence 1, and sequence 1 again under a third <code>ts_mrid</code>:</p>
-<div class="sourceCode" id="cb17"><pre class="sourceCode R"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" tabindex="-1"></a><span class="co"># table: energy_prices_2c603b</span></span>
+<p>Every time-series tool inserts its full result into an in-memory DuckDB table and returns an envelope. The envelope tells the model — in every call — that statistics must be computed via <code>sql_query</code>, never from the schema sample, and warns when several <code>TimeSeries</code> are stacked together in one cached table. This is the real envelope for Austrian day-ahead prices on 12 October 2026: one day of 15-minute prices, but 288 rows, because the document holds classification sequence 2, sequence 1, and sequence 1 again under a third <code>ts_mrid</code>. <code>&lt;hash&gt;</code> stands for the six characters that the server derives from the arguments of the call, so the same call always gets the same table:</p>
+<div class="sourceCode" id="cb17"><pre class="sourceCode R"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" tabindex="-1"></a><span class="co"># table: energy_prices_&lt;hash&gt;</span></span>
 <span id="cb17-2"><a href="#cb17-2" tabindex="-1"></a><span class="co"># rows: 288</span></span>
 <span id="cb17-3"><a href="#cb17-3" tabindex="-1"></a><span class="co"># columns: ts_in_domain_name VARCHAR, ts_out_domain_name VARCHAR, type VARCHAR, type_def VARCHAR, market_agreement_type VARCHAR, market_agreement_type_def VARCHAR, ts_auction_type VARCHAR, ts_auction_type_def VARCHAR, ts_business_type VARCHAR, ts_business_type_def VARCHAR, ts_time_interval_start TIMESTAMP, ts_time_interval_end TIMESTAMP, ts_mrid DOUBLE, ts_point_dt_start TIMESTAMP, ts_point_dt_start_cet TIMESTAMP, ts_point_price_amount DOUBLE, ts_currency_unit_name VARCHAR, ts_price_measure_unit_name VARCHAR, ts_classification_sequence_position DOUBLE</span></span>
 <span id="cb17-4"><a href="#cb17-4" tabindex="-1"></a><span class="co"># ------------------------------------------------------------</span></span>
@@ -880,7 +880,7 @@
 <span id="cb17-25"><a href="#cb17-25" tabindex="-1"></a><span class="st">"Austria"</span>,<span class="st">"Austria"</span>,<span class="st">"A44"</span>,<span class="st">"Price Document"</span>,<span class="st">"A01"</span>,<span class="st">"Daily contract"</span>,<span class="st">"A01"</span>,<span class="st">"Implicit"</span>,<span class="st">"A62"</span>,<span class="st">"Spot price"</span>,<span class="dv">2026-10-11</span> <span class="dv">22</span><span class="sc">:</span><span class="dv">00</span><span class="sc">:</span><span class="dv">00</span>,<span class="dv">2026-10-12</span> <span class="dv">22</span><span class="sc">:</span><span class="dv">00</span><span class="sc">:</span><span class="dv">00</span>,<span class="dv">1</span>,<span class="dv">2026-10-11</span> <span class="dv">22</span><span class="sc">:</span><span class="dv">30</span><span class="sc">:</span><span class="dv">00</span>,<span class="dv">2026-10-12</span> <span class="dv">00</span><span class="sc">:</span><span class="dv">30</span><span class="sc">:</span><span class="dv">00</span>,<span class="fl">178.49</span>,<span class="st">"EUR"</span>,<span class="st">"MWH"</span>,<span class="dv">2</span></span>
 <span id="cb17-26"><a href="#cb17-26" tabindex="-1"></a><span class="st">"Austria"</span>,<span class="st">"Austria"</span>,<span class="st">"A44"</span>,<span class="st">"Price Document"</span>,<span class="st">"A01"</span>,<span class="st">"Daily contract"</span>,<span class="st">"A01"</span>,<span class="st">"Implicit"</span>,<span class="st">"A62"</span>,<span class="st">"Spot price"</span>,<span class="dv">2026-10-11</span> <span class="dv">22</span><span class="sc">:</span><span class="dv">00</span><span class="sc">:</span><span class="dv">00</span>,<span class="dv">2026-10-12</span> <span class="dv">22</span><span class="sc">:</span><span class="dv">00</span><span class="sc">:</span><span class="dv">00</span>,<span class="dv">1</span>,<span class="dv">2026-10-11</span> <span class="dv">22</span><span class="sc">:</span><span class="dv">45</span><span class="sc">:</span><span class="dv">00</span>,<span class="dv">2026-10-12</span> <span class="dv">00</span><span class="sc">:</span><span class="dv">45</span><span class="sc">:</span><span class="dv">00</span>,<span class="fl">178.24</span>,<span class="st">"EUR"</span>,<span class="st">"MWH"</span>,<span class="dv">2</span></span>
 <span id="cb17-27"><a href="#cb17-27" tabindex="-1"></a><span class="st">"Austria"</span>,<span class="st">"Austria"</span>,<span class="st">"A44"</span>,<span class="st">"Price Document"</span>,<span class="st">"A01"</span>,<span class="st">"Daily contract"</span>,<span class="st">"A01"</span>,<span class="st">"Implicit"</span>,<span class="st">"A62"</span>,<span class="st">"Spot price"</span>,<span class="dv">2026-10-11</span> <span class="dv">22</span><span class="sc">:</span><span class="dv">00</span><span class="sc">:</span><span class="dv">00</span>,<span class="dv">2026-10-12</span> <span class="dv">22</span><span class="sc">:</span><span class="dv">00</span><span class="sc">:</span><span class="dv">00</span>,<span class="dv">1</span>,<span class="dv">2026-10-11</span> <span class="dv">23</span><span class="sc">:</span><span class="dv">00</span><span class="sc">:</span><span class="dv">00</span>,<span class="dv">2026-10-12</span> <span class="dv">01</span><span class="sc">:</span><span class="dv">00</span><span class="sc">:</span><span class="dv">00</span>,<span class="dv">190</span>,<span class="st">"EUR"</span>,<span class="st">"MWH"</span>,<span class="dv">2</span></span>
-<span id="cb17-28"><a href="#cb17-28" tabindex="-1"></a><span class="co"># suggested query: SELECT date_trunc('week', ts_point_dt_start_cet) AS wk, AVG(ts_point_price_amount) FROM energy_prices_2c603b GROUP BY 1 ORDER BY 1</span></span></code></pre></div>
+<span id="cb17-28"><a href="#cb17-28" tabindex="-1"></a><span class="co"># suggested query: SELECT date_trunc('week', ts_point_dt_start_cet) AS wk, ts_classification_sequence_position, ts_mrid, AVG(ts_point_price_amount) FROM energy_prices_&lt;hash&gt; GROUP BY 1, 2, 3 ORDER BY 1, 2, 3</span></span></code></pre></div>
 <p>Note that <code>ts_point_dt_start</code> is UTC (22:00 UTC is midnight in Vienna in summer), while <code>ts_point_dt_start_cet</code> holds the same instant in Central European wall-clock time, with daylight saving applied. The server computes it in R because the sandboxed DuckDB cannot load its time-zone extension, and a fixed <code>+ INTERVAL 2 HOUR</code> shift is wrong on changeover days. The sample rows show only sequence 2, so the model should filter first, e.g. <code>WHERE ts_classification_sequence_position = 1 AND ts_mrid = 2</code>, then group by <code>ts_point_dt_start_cet</code>.</p>
 <p>The cache lives for the lifetime of one client session (its own MCP server process). Identical queries within a session reuse the same table — no second API hit.</p>
 <p>The database is sandboxed: SQL cannot read or write files, reach the network, install extensions, or change settings, and its memory is capped at 1 GB (override with <code>-e ENTSOEAPI_MCP_DB_MEMORY=2GB</code>).</p>
