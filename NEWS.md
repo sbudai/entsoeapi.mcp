@@ -4,7 +4,7 @@ editor_options:
     wrap: 80
 ---
 
-# entsoeapi.mcp (development version)
+# entsoeapi.mcp 0.8.0
 
 ## New functionality
 
