@@ -19,7 +19,8 @@ numbers. It needs Docker and a free ENTSO-E API token in `ENTSOE_PAT`.
 ### 1. Resolve the area to an EIC code
 
 Every data tool takes an EIC code, not a country name. Call
-`area_eic(query = "<country, ISO code or zone>")` first.
+`area_eic(query = "<country, ISO code or zone>")` first. Two letters are taken
+as a country code, so `"DE"` finds `DE_LU` but not every "Border".
 
 - Many countries have several EICs. Germany alone has the DE-LU bidding
   zone, a German control area and the historical DE-AT-LU zone.
@@ -46,7 +47,7 @@ A data tool does not return the full data. It stores the result in an
 in-memory DuckDB table for this session and returns an envelope:
 
 ```
-# table: energy_prices_70171e
+# table: energy_prices_<hash>
 # rows: 96
 # columns: ..., ts_point_dt_start TIMESTAMP, ts_point_dt_start_cet TIMESTAMP,
 #   ts_point_price_amount DOUBLE, ...
@@ -54,7 +55,7 @@ in-memory DuckDB table for this session and returns an envelope:
 # time: ts_point_dt_start is UTC; ts_point_dt_start_cet is Central European
 #   wall-clock time (CET/CEST, DST handled). ...
 ...
-# suggested query: SELECT ... FROM energy_prices_70171e ...
+# suggested query: SELECT ... FROM energy_prices_<hash> ...
 ```
 
 The few rows printed under the schema are a sample to show the column
@@ -71,7 +72,7 @@ SELECT date_trunc('day', ts_point_dt_start_cet) AS day,
        avg(ts_point_price_amount) AS avg_price,
        min(ts_point_price_amount) AS min_price,
        max(ts_point_price_amount) AS max_price
-FROM energy_prices_70171e
+FROM energy_prices_<hash>
 GROUP BY 1 ORDER BY 1
 ```
 
@@ -125,6 +126,14 @@ Each tool's own description lists its remaining codes and options.
   columns whose values run side by side at the same timestamps. Filter on
   `ts_mrid` only when it is listed: ENTSO-E numbers it per document, so in a
   multi-day table it usually changes every day, and one id keeps one day.
+- **Consumption among the generation.** `gen_time_series` with
+  `type = "actual"` can hold a second series of a production type for what it
+  consumed (pumped storage, for example). Those rows have an empty
+  `ts_in_bidding_zone_domain_name`; for generation, filter
+  `WHERE ts_in_bidding_zone_domain_name IS NOT NULL`.
+- **Rows outside the requested days.** ENTSO-E returns a contract or document
+  that touches the period as a whole, e.g. reserve contracts. When the
+  envelope has a NOTE about it, add its filter on `ts_point_dt_start_cet`.
 - **End date is exclusive.** Data runs up to 00:00 of `period_end`, so pass
   the day after the last day wanted: 1-7 January is
   `period_start = "2025-01-01", period_end = "2025-01-08"`.

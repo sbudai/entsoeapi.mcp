@@ -519,7 +519,7 @@ testthat::test_that(
       object = env,
       regexp = paste0(
         "date_trunc('week', ts_point_dt_start) AS wk, ",
-        "AVG(ts_point_price_amount)"
+        "ts_classification_sequence_position, AVG(ts_point_price_amount)"
       ),
       fixed = TRUE
     )
@@ -1027,5 +1027,220 @@ testthat::test_that(
     )
     testthat::expect_match(object = out, regexp = "^# error: Permission Error")
     testthat::expect_false(object = file.exists(file.path(dir, "q.csv")))
+  }
+)
+
+
+testthat::test_that(
+  desc = "table names that need quotes work in list_tables and describe_table",
+  code = {
+    con <- entsoeapi.mcp:::db_con()
+    DBI::dbExecute(con, 'CREATE TABLE "my-table" AS SELECT 7 AS val')
+    withr::defer(DBI::dbExecute(con, 'DROP TABLE "my-table"'))
+
+    testthat::expect_match(
+      object = entsoeapi.mcp:::db_list(), regexp = '"my-table",1,"val"'
+    )
+    out <- entsoeapi.mcp:::db_describe(name = "my-table")
+    testthat::expect_match(object = out, regexp = "# rows: 1\n")
+    # the suggested query has to run as it is
+    hint <- sub(pattern = ".*# suggested query: ", replacement = "", x = out)
+    testthat::expect_match(
+      object = entsoeapi.mcp:::db_query(sql = hint), regexp = "7"
+    )
+  }
+)
+
+
+testthat::test_that(
+  desc = "db_query() prints midnight with its time",
+  code = {
+    out <- entsoeapi.mcp:::db_query(sql = paste(
+      "SELECT * FROM (VALUES (TIMESTAMP '2026-01-01 00:00:00', 'a'),",
+      "(TIMESTAMP '2026-01-01 00:15:00', NULL), (NULL, 'c')) t(ts, txt)"
+    ))
+    testthat::expect_identical(
+      object = out,
+      expected = paste(
+        '"ts","txt"', '2026-01-01 00:00:00,"a"', "2026-01-01 00:15:00,NA",
+        'NA,"c"', sep = "\n"
+      )
+    )
+    # fractions of a second are not cut off
+    testthat::expect_match(
+      object = entsoeapi.mcp:::db_query(
+        sql = "SELECT TIMESTAMP '2026-01-01 00:00:01.5' AS ts"
+      ),
+      regexp = "00:00:01.5",
+      fixed = TRUE
+    )
+  }
+)
+
+
+# ── several series: hint, consumption, range ─────────────────────────────────
+
+# a day of actual generation as Austria reports it: generation of two types,
+# and the consumption of the pumped storage in series of its own
+.gen_df <- function() {
+  t <- as.POSIXct(c("2026-12-14 23:00", "2026-12-14 23:15"), tz = "UTC")
+  at <- "Austria"
+  data.frame(
+    ts_in_bidding_zone_domain_name = c(at, at, at, at, NA, NA),
+    ts_out_bidding_zone_domain_name = c(NA, NA, NA, NA, at, at),
+    ts_mkt_psr_type_def = rep(c("Solar", "Pumped", "Pumped"), each = 2L),
+    ts_mrid = c(1, 1, 2, 2, 3, 3),
+    ts_point_dt_start = rep(t, 3L),
+    ts_point_quantity = c(10, 20, 100, 200, 0, 0)
+  )
+}
+
+.hint_of <- function(env) {
+  sub(pattern = ".*# suggested query: ", replacement = "", x = env)
+}
+
+
+testthat::test_that(
+  desc = "the suggested query keeps the reported series apart",
+  code = {
+    .clear_db()
+    df <- data.frame(
+      ts_point_dt_start = as.POSIXct(
+        rep(c("2026-10-11 22:00", "2026-10-11 22:15"), 2L), tz = "UTC"
+      ),
+      ts_point_price_amount = c(100, 200, 10, 20),
+      ts_classification_sequence_position = c(1, 1, 2, 2)
+    )
+    env <- entsoeapi.mcp:::db_store(
+      df = df, prefix = "hint_ms", args_list = list(seed = "hint")
+    )
+    con <- entsoeapi.mcp:::db_con()
+    for (text in c(env, entsoeapi.mcp:::db_describe(name = sub(
+      pattern = "^# table: (\\S+).*", replacement = "\\1", x = env
+    )))) {
+      result <- DBI::dbGetQuery(conn = con, statement = .hint_of(text))
+      testthat::expect_equal(
+        object = result$ts_classification_sequence_position, expected = 1:2
+      )
+      testthat::expect_equal(object = result[[3L]], expected = c(150, 15))
+    }
+  }
+)
+
+
+testthat::test_that(
+  desc = "consumption series are reported and left out of the suggested query",
+  code = {
+    .clear_db()
+    env <- entsoeapi.mcp:::db_store(
+      df = .gen_df(), prefix = "gen_actual", args_list = list(seed = "at")
+    )
+    testthat::expect_match(object = env, regexp = "consumption")
+    testthat::expect_match(
+      object = env,
+      regexp = "ts_in_bidding_zone_domain_name IS NOT NULL",
+      fixed = TRUE
+    )
+    testthat::expect_match(
+      object = env, regexp = "ts_mkt_psr_type_def: Pumped, Solar", fixed = TRUE
+    )
+    # type and direction tell the series apart, the ids add nothing
+    testthat::expect_no_match(object = env, regexp = "ts_mrid: ", fixed = TRUE)
+    result <- DBI::dbGetQuery(
+      conn = entsoeapi.mcp:::db_con(), statement = .hint_of(env)
+    )
+    testthat::expect_equal(
+      object = result$ts_mkt_psr_type_def, expected = c("Pumped", "Solar")
+    )
+    testthat::expect_equal(object = result[[3L]], expected = c(150, 15))
+
+    # both ends given (flows) or generation only: nothing to report
+    both <- .gen_df()
+    both$ts_in_bidding_zone_domain_name <- "Austria"
+    both$ts_out_bidding_zone_domain_name <- "Hungary"
+    for (df in list(both, .gen_df()[1:4, ])) {
+      env <- entsoeapi.mcp:::db_store(
+        df = df, prefix = "gen_other", args_list = list(seed = nrow(df))
+      )
+      testthat::expect_no_match(object = env, regexp = "consumption")
+    }
+  }
+)
+
+
+testthat::test_that(
+  desc = "a long list of series values is marked as cut",
+  code = {
+    .clear_db()
+    env_of <- function(n) {
+      entsoeapi.mcp:::db_store(
+        df = data.frame(
+          ts_point_dt_start = as.POSIXct("2026-12-14 23:00", tz = "UTC"),
+          ts_mrid = seq_len(n),
+          ts_point_quantity = 1
+        ),
+        prefix = "many", args_list = list(n = n)
+      )
+    }
+    testthat::expect_match(
+      object = env_of(11L), regexp = "ts_mrid: 1, 2, .*, 10, \\.\\.\\.  "
+    )
+    testthat::expect_match(object = env_of(10L), regexp = "ts_mrid: .*, 10  ")
+  }
+)
+
+
+testthat::test_that(
+  desc = "rows outside the requested period are reported",
+  code = {
+    .clear_db()
+    # a weekly contract returned for a request of one day (15 December)
+    t <- as.POSIXct("2026-12-13 23:00", tz = "UTC") + 86400 * 0:6
+    df <- data.frame(ts_point_dt_start = t, ts_point_quantity = 1:7)
+    args <- list(period_start = "2026-12-15", period_end = "2026-12-16")
+    env <- entsoeapi.mcp:::safe_to_cache(
+      df = df, prefix = "range", args_list = args
+    )
+    testthat::expect_match(
+      object = env, regexp = "6 of 7 rows lie outside the requested period"
+    )
+    # the filter of the note keeps the requested day
+    where <- regmatches(
+      x = env, m = regexpr(pattern = "ts_point_dt_start_cet >= [^\n]*", env)
+    )
+    table <- sub(pattern = "^# table: (\\S+).*", replacement = "\\1", x = env)
+    kept <- DBI::dbGetQuery(
+      conn = entsoeapi.mcp:::db_con(),
+      statement = paste("SELECT * FROM", table, "WHERE", where)
+    )
+    testthat::expect_equal(object = kept$ts_point_quantity, expected = 2)
+    # a repeated call and describe_table say so, too
+    testthat::expect_match(
+      object = entsoeapi.mcp:::db_describe(name = table),
+      regexp = "6 of 7 rows lie outside"
+    )
+    # nothing to report when every row is inside
+    testthat::expect_no_match(
+      object = entsoeapi.mcp:::safe_to_cache(
+        df = df, prefix = "range",
+        args_list = list(period_start = "2026-12-14", period_end = "2026-12-21")
+      ),
+      regexp = "outside the requested period"
+    )
+  }
+)
+
+
+testthat::test_that(
+  desc = "db_query() prints list and struct columns",
+  code = {
+    out <- entsoeapi.mcp:::db_query(sql = paste(
+      "SELECT [1, 2] AS l, {'a': 1, 'b': 'x'} AS s, 'text' AS t",
+      "UNION ALL SELECT NULL, {'a': 2, 'b': NULL}, NULL"
+    ))
+    testthat::expect_match(object = out, regexp = "[1, 2]", fixed = TRUE)
+    testthat::expect_match(object = out, regexp = "{a: 1, b: x}", fixed = TRUE)
+    testthat::expect_match(object = out, regexp = '"text"', fixed = TRUE)
+    testthat::expect_no_match(object = out, regexp = "# error")
   }
 )

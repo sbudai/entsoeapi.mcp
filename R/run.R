@@ -181,11 +181,15 @@ mcp_server_with_instructions <- function(
 #' transport. Claude Desktop then receives lines like "<- x-content-type: ..."
 #' interleaved with JSON-RPC, which fails JSON parsing.
 #'
-#' Fix: build a new wrapper function that calls the original via fn(...) inside
-#' capture.output, then copy the original formals and restore all S7 attributes.
-#' Using fn(...) avoids bquote body-substitution scoping issues entirely — the
+#' Fix: build a new wrapper function that calls the original via do.call()
+#' inside capture.output, then copy the original formals and restore all S7
+#' attributes.
+#' Using do.call() avoids bquote body-substitution scoping issues entirely — the
 #' original function already has the correct formals bound, so ... just forwards
 #' them. capture.output's on.exit always restores stdout even on error.
+#'
+#' Clients may send an optional argument as an explicit `null`. It is left out
+#' of the call, so that the default of the tool applies.
 #'
 #' @param tool_def A `ToolDef` S7 object (as returned by `mcptools::tool()`).
 #'
@@ -205,10 +209,14 @@ mute_stdout_tool <- function(tool_def) {
   old_attrs <- attributes(x = tool_def)
 
   wrapper <- \(...) {
+    .args <- Filter(f = Negate(is.null), x = list(...))
     .result <- NULL
     .err <- tryCatch(
       expr = {
-        capture.output(.result <- fn(...), type = "output")
+        capture.output(
+          .result <- do.call(what = fn, args = .args),
+          type = "output"
+        )
         NULL
       },
       error = identity
@@ -219,7 +227,8 @@ mute_stdout_tool <- function(tool_def) {
 
   # NOTE: we intentionally do NOT replace formals(wrapper). mcptools builds the
   # JSON schema from the S7 `arguments` attribute (restored below), not from R
-  # formals. fn(...) forwards all named arguments from Claude Desktop correctly.
+  # formals. do.call() forwards all named arguments from Claude Desktop
+  # correctly.
 
   # body() replacement strips S7 class identity — restore all saved
   # attributes (skip srcref/srcfile/srcfilecopy which belong to the old body).

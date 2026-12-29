@@ -4,6 +4,93 @@ editor_options:
     wrap: 80
 ---
 
+# entsoeapi.mcp 0.7.4
+
+## Bug fixes
+
+- **`contracted_reserves` describes its codes correctly.** Its description had
+  FCR and RR the wrong way round, so a request for FCR could fetch replacement
+  reserves. `A52` is FCR and `A46` is RR; `A13` is an hourly agreement, not an
+  intraday one.
+
+- **Four more tools describe their codes correctly.** `net_transfer_capacities`
+  offers the week-ahead (`A02`, the default), month-ahead (`A03`) and year-ahead
+  (`A04`) capacities; it called them day-ahead, intraday and week-ahead. In
+  `forecasted_transfer_capacities`, `A02` is week ahead, not total capacity. In
+  `flow_based_allocations`, intraday is `A44`; `A32` is month ahead. The auction
+  categories of `allocated_transfer_capacities_3rd_countries` are base, peak,
+  off peak and hourly.
+
+- **Results keep the direction, the reason and the status** when every row has
+  the same value. Such columns were dropped as uninformative, so a result with
+  only downward volumes did not say so.
+
+- **A failed download of the EIC codes is reported as such** instead of as
+  "(no data)" or "invalid 'length' argument".
+
+- **`get_news` returns the text when a single item is requested.**
+
+- **`list_tables` and `describe_table` accept every table name**, including one
+  that needs quotes, such as `"my-table"`.
+
+- **`sql_query` prints midnight as `2026-01-01 00:00:00`**, not as a bare date.
+
+- **The suggested query keeps the series apart.** It averaged over all of them,
+  although the warning above it said to filter. It now groups by the columns
+  that the warning lists, and these include the production type, the direction
+  and the price category. A list of more than 10 values ends with `...`.
+
+- **Consumption is told apart from generation.** `gen_time_series` returns what
+  a production type consumed, e.g. pumped storage, as a second series, which
+  halved the averages of Austria. The tool, the result and the skill say so,
+  and the suggested query leaves it out.
+
+- **Rows outside the requested period are pointed out**, with the filter to
+  remove them. ENTSO-E returns whole contracts, e.g. in `contracted_reserves`
+  and the procured capacity of `balancing`.
+
+- **Equal start and end dates are explained** instead of returning "(no data)":
+  the end date is exclusive, and the message names the date to pass.
+
+- **`area_eic` and the other EIC tools take two letters as a country code.**
+  "DE" matched every "Border", so the list was cut at 200 rows; "UK" found
+  Ukraine. The areas named after the code come first, and UK and GB find each
+  other.
+
+- **Ten article numbers are corrected** in the tool descriptions and the README,
+  e.g. imbalance prices are 17.1.G.
+
+- **The tools no longer ask for short periods because of a 100-row cap.** Only
+  `sql_query` has one; the data tools cache their full result.
+
+- **An optional argument sent as `null` takes its default** instead of failing
+  with "EXPR must be a length 1 vector".
+
+- **`sql_query` prints list and struct columns**, e.g. as `[1, 2]`.
+
+The following fixes are in entsoeapi 1.3.6, which is now required:
+
+- **Points are no longer repeated for each reason of their series.** Sums came
+  out too high, e.g. in the redispatching data of `congestion_management`. All
+  the reasons are listed in one cell, separated by `" | "`.
+
+- **`ts_mrid` identifies one series in long results**, e.g. the procured
+  capacity of `balancing`. ENTSO-E numbers the series of every page of an answer
+  from 1 again, so one id stood for several series.
+
+- **The first calls of a day no longer fail.** Once the stored EIC codes were
+  more than a day old, calls failed with errors such as "argument is of length
+  zero" until one of the retries worked.
+
+- **Outages say when each capacity level starts**, in the new column
+  `ts_available_period_point_dt_start` (UTC). An outage with several levels
+  returned them without any time.
+
+- **The status of an outage is translated correctly**: `A09` is "Cancelled", not
+  "Finalised schedule".
+
+- **A period may start on 29 February.**
+
 # entsoeapi.mcp 0.7.3
 
 ## Bug fixes

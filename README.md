@@ -346,7 +346,7 @@ One tool (`gen_capacity`) with a `per_unit` parameter:
 | `per_unit` value    | ENTSO-E dataset | Description                      |
 |---------------------|-----------------|----------------------------------|
 | `FALSE` *(default)* | 14.1.A          | aggregate by production type     |
-| `TRUE`              | 14.1.C          | individual production unit level |
+| `TRUE`              | 14.1.B          | individual production unit level |
 
 ### Market
 
@@ -356,10 +356,10 @@ One tool (`gen_capacity`) with a `per_unit` parameter:
 | `intraday_prices` | 12.1.D | intraday market prices |
 | `net_transfer_capacities` | 11.1 | NTC between two bidding zones |
 | `day_ahead_commercial_sched` | 12.1.F | Day-ahead commercial schedules |
-| `explicit_offered_transfer_capacities` | 12.1.A | Explicit offered transfer capacities |
-| `flow_based_allocations` | 12.1.B | Flow-based allocations for CWE/Core region |
-| `congestion_income` | 12.1.G | Congestion income |
-| `allocated_transfer_capacities_3rd_countries` | 12.1.C | Allocated transfer capacities on third-country borders |
+| `explicit_offered_transfer_capacities` | 11.1 | Explicit offered transfer capacities |
+| `flow_based_allocations` | 11.1.B | Flow-based allocations for CWE/Core region |
+| `congestion_income` | 12.1.E | Congestion income |
+| `allocated_transfer_capacities_3rd_countries` | 12.1.H | Allocated transfer capacities on third-country borders |
 
 ### Transmission
 
@@ -367,7 +367,7 @@ One tool (`gen_capacity`) with a `per_unit` parameter:
 |----|----|----|
 | `cross_border_physical_flows` | 12.1.G | Physical cross-border flows |
 | `total_commercial_sched` | 12.1.F | Total commercial schedules |
-| `net_positions` | 12.1.H | Net positions |
+| `net_positions` | 12.1.E | Net positions |
 | `forecasted_transfer_capacities` | 11.1 | Forecasted transfer capacities |
 
 ### Congestion management
@@ -387,15 +387,15 @@ One tool (`congestion_management`) with a `type` parameter:
 |----|----|----|
 | `outages_gen_units` | 15.1.A&B | Unavailability of generation units |
 | `outages_prod_units` | 15.1.C&D | Unavailability of production units |
-| `outages_transmission_grid` | 15.1.A&B | Unavailability in the transmission grid |
+| `outages_transmission_grid` | 10.1.A&B | Unavailability in the transmission grid |
 
 ### Balancing
 
 | Tool                  | ENTSO-E dataset | Description                   |
 |-----------------------|-----------------|-------------------------------|
-| `imbalance_prices`    | 17.1.D          | Imbalance prices              |
-| `imbalance_volumes`   | 17.1.C          | Imbalance volumes             |
-| `contracted_reserves` | 17.1.B          | Contracted balancing reserves |
+| `imbalance_prices`    | 17.1.G          | Imbalance prices              |
+| `imbalance_volumes`   | 17.1.H          | Imbalance volumes             |
+| `contracted_reserves` | 17.1.B&C        | Contracted balancing reserves |
 
 Plus one tool (`balancing`) with a `type` parameter. Area types take `eic`; border types take `eic_in` (acquiring) and `eic_out` (connecting). Types with a reserve choice default to the `process_type` shown.
 
@@ -431,9 +431,11 @@ schema sample, and warns when several `TimeSeries` are stacked together
 in one cached table. This is the real envelope for Austrian day-ahead
 prices on 12 October 2026: one day of 15-minute prices, but 288 rows,
 because the document holds classification sequence 2, sequence 1, and
-sequence 1 again under a third `ts_mrid`:
+sequence 1 again under a third `ts_mrid`. `<hash>` stands for the six
+characters that the server derives from the arguments of the call, so
+the same call always gets the same table:
 
-    # table: energy_prices_2c603b
+    # table: energy_prices_<hash>
     # rows: 288
     # columns: ts_in_domain_name VARCHAR, ts_out_domain_name VARCHAR, type VARCHAR, type_def VARCHAR, market_agreement_type VARCHAR, market_agreement_type_def VARCHAR, ts_auction_type VARCHAR, ts_auction_type_def VARCHAR, ts_business_type VARCHAR, ts_business_type_def VARCHAR, ts_time_interval_start TIMESTAMP, ts_time_interval_end TIMESTAMP, ts_mrid DOUBLE, ts_point_dt_start TIMESTAMP, ts_point_dt_start_cet TIMESTAMP, ts_point_price_amount DOUBLE, ts_currency_unit_name VARCHAR, ts_price_measure_unit_name VARCHAR, ts_classification_sequence_position DOUBLE
     # ------------------------------------------------------------
@@ -460,7 +462,7 @@ sequence 1 again under a third `ts_mrid`:
     "Austria","Austria","A44","Price Document","A01","Daily contract","A01","Implicit","A62","Spot price",2026-10-11 22:00:00,2026-10-12 22:00:00,1,2026-10-11 22:30:00,2026-10-12 00:30:00,178.49,"EUR","MWH",2
     "Austria","Austria","A44","Price Document","A01","Daily contract","A01","Implicit","A62","Spot price",2026-10-11 22:00:00,2026-10-12 22:00:00,1,2026-10-11 22:45:00,2026-10-12 00:45:00,178.24,"EUR","MWH",2
     "Austria","Austria","A44","Price Document","A01","Daily contract","A01","Implicit","A62","Spot price",2026-10-11 22:00:00,2026-10-12 22:00:00,1,2026-10-11 23:00:00,2026-10-12 01:00:00,190,"EUR","MWH",2
-    # suggested query: SELECT date_trunc('week', ts_point_dt_start_cet) AS wk, AVG(ts_point_price_amount) FROM energy_prices_2c603b GROUP BY 1 ORDER BY 1
+    # suggested query: SELECT date_trunc('week', ts_point_dt_start_cet) AS wk, ts_classification_sequence_position, ts_mrid, AVG(ts_point_price_amount) FROM energy_prices_<hash> GROUP BY 1, 2, 3 ORDER BY 1, 2, 3
 
 Note that `ts_point_dt_start` is UTC (22:00 UTC is midnight in Vienna in
 summer), while `ts_point_dt_start_cet` holds the same instant in Central
