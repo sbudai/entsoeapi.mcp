@@ -167,7 +167,7 @@ check_period_args <- function(args_list) {
 
 #' Cache a data frame in the session DuckDB and return an envelope.
 #'
-#' Used by the 22 time-series tools to push the full result into an in-memory
+#' Used by the time-series tools to push the full result into an in-memory
 #' DuckDB table; the LLM then aggregates / filters / joins via the `sql_query`
 #' tool. Constant metadata columns are dropped first via `slim_ts()` — they
 #' waste DuckDB space *and* preview tokens — and `add_cet_time()` adds the

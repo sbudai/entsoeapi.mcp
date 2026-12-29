@@ -589,6 +589,41 @@ testthat::test_that(
 )
 
 testthat::test_that(
+  desc = "the suggested query sums auction revenue and averages the rest",
+  code = {
+    .clear_db()
+    # shape of a real auction_revenue() table (BA <- HR, 2026-11-10)
+    df <- data.frame(
+      ts_business_type = "B07",
+      ts_point_dt_start = as.POSIXct(
+        c("2026-11-09 23:00", "2026-11-10 00:00"), tz = "UTC"
+      ),
+      ts_point_price_amount = c(13.26, 6.63)
+    )
+    env <- entsoeapi.mcp:::db_store(
+      df = df, prefix = "hint_test", args_list = list(seed = "revenue")
+    )
+    sums <- "SUM(ts_point_price_amount) FROM hint_test"
+    testthat::expect_match(object = env, regexp = sums, fixed = TRUE)
+    # describe_table knows only the table
+    table <- sub(
+      pattern = "^# table: (\\S+).*", replacement = "\\1", x = env
+    )
+    testthat::expect_match(
+      object = entsoeapi.mcp:::db_describe(name = table),
+      regexp = "SUM(ts_point_price_amount) FROM", fixed = TRUE
+    )
+    df$ts_business_type <- "A62"
+    env <- entsoeapi.mcp:::db_store(
+      df = df, prefix = "hint_test", args_list = list(seed = "price")
+    )
+    testthat::expect_match(
+      object = env, regexp = "AVG(ts_point_price_amount)", fixed = TRUE
+    )
+  }
+)
+
+testthat::test_that(
   desc = "db_store() names the contract types of overlapping series, not ids",
   code = {
     .clear_db()

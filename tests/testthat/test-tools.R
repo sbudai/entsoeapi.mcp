@@ -1179,12 +1179,14 @@ testthat::test_that(
 
 
 testthat::test_that(
-  desc = "the border_capacity description warns about its two traps",
+  desc = "the border_capacity description warns about its traps",
   code = {
     text <- entsoeapi.mcp:::tool_border_capacity@description
     # nominated series overlap, revenue is an amount per point
     testthat::expect_match(object = text, regexp = "never add them up")
     testthat::expect_match(object = text, regexp = "SUM it for the total")
+    # the bidding zone of GB has no DC link limits
+    testthat::expect_match(object = text, regexp = "11Y0-0000-0265-K")
   }
 )
 

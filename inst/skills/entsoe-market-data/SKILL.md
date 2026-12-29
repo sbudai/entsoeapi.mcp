@@ -133,9 +133,13 @@ Each tool's own description lists its remaining codes and options.
   `ts_in_bidding_zone_domain_name`; for generation, filter
   `WHERE ts_in_bidding_zone_domain_name IS NOT NULL`.
 - **Nominated capacity is not additive.** `border_capacity` with
-  `type = "nominated"` holds one series per contract type, and the intraday
-  one appears to include the daily and the long-term one. Filter on
-  `market_agreement_type_def`; never add them up.
+  `type = "nominated"` holds one series per contract type, each the state after
+  that stage: the intraday one equals the total commercial schedule, the daily
+  one the day-ahead schedule. Filter on `market_agreement_type_def`; never add
+  them up.
+- **DC link France–Great Britain.** `border_capacity` with
+  `type = "dc_link_limits"` has data only with `11Y0-0000-0265-K` as the
+  British side, not with the bidding zone of GB.
 - **Rows outside the requested days.** ENTSO-E returns a contract or document
   that touches the period as a whole, e.g. reserve contracts. When the
   envelope has a NOTE about it, add its filter on `ts_point_dt_start_cet`.

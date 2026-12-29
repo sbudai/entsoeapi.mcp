@@ -1014,9 +1014,10 @@ tool_allocated_transfer_capacities_3rd_countries <- tool(  # nolint: object_leng
 )
 
 
-# Nominated capacity: the series of the contract types look cumulative, intraday
-# >= daily >= long term at every point of the live tables checked (2026-12-29),
-# hence the "never add them up" in the description.
+# Nominated capacity: the intraday series equals the total commercial schedule
+# and the daily one the day-ahead schedule at every point of three borders
+# (November 2026), hence the "never add them up" in the description. A later
+# series can be lower than an earlier one: schedules are also reduced.
 tool_border_capacity <- tool(
   name = "border_capacity",
   fun = \(
@@ -1080,12 +1081,15 @@ tool_border_capacity <- tool(
     "'A07' intraday, which holds up to three auctions, told apart by",
     "ts_classification_sequence_position), 'continuous_offered' (11.1,",
     "intraday), 'allocated' (12.1.C; one contract_type per call), 'nominated'",
-    "(12.1.B; one series per market_agreement_type_def. The intraday series",
-    "appears to include the daily one, and that the long term one: never add",
-    "them up), 'auction_revenue' (12.1.A; one contract_type per call; the",
+    "(12.1.B; one series per market_agreement_type_def, each the state after",
+    "that stage: the intraday series equals the total commercial schedule, the",
+    "daily one the day-ahead schedule, so never add them up),",
+    "'auction_revenue' (12.1.A; one contract_type per call; the",
     "amount in ts_point_price_amount is per point, also for monthly and yearly",
     "contracts, so SUM it for the total), 'dc_link_limits' (11.3, intraday;",
-    "only some DC links have data). Values are MW, except the revenue.",
+    "only some DC links have data; for France - Great Britain the British side",
+    "is '11Y0-0000-0265-K', not the bidding zone of GB). Values are MW, except",
+    "the revenue.",
     "The direction matters: swap eic_in and eic_out for the other one."
   ),
   arguments = list(
