@@ -1066,6 +1066,129 @@ testthat::test_that(
 )
 
 
+# ── tool_border_capacity ─────────────────────────────────────────────────────
+
+testthat::test_that(
+  desc = "tool_border_capacity dispatches every type to its entsoeapi function",
+  code = {
+    fns <- c(
+      implicit_offered = "implicit_offered_transfer_capacities",
+      continuous_offered = "continuous_offered_transfer_capacities",
+      allocated = "already_allocated_total_capacity",
+      nominated = "total_nominated_capacity",
+      auction_revenue = "auction_revenue",
+      dc_link_limits = "intraday_cross_border_transfer_limits"
+    )
+    border <- list(
+      eic_in = "10YBA-JPCC-----D", eic_out = "10YHR-HEP------M",
+      period_start = "2026-12-08", period_end = "2026-12-10"
+    )
+    for (type in names(fns)) {
+      .expect_tool_calls(
+        tool_obj = entsoeapi.mcp:::tool_border_capacity,
+        entsoeapi_fns = fns[[type]],
+        call_args = c(border, type = type)
+      )
+    }
+    # the default type
+    .expect_tool_calls(
+      tool_obj = entsoeapi.mcp:::tool_border_capacity,
+      entsoeapi_fns = "implicit_offered_transfer_capacities",
+      call_args = border
+    )
+  }
+)
+
+
+testthat::test_that(
+  desc = paste(
+    "tool_border_capacity passes the direction and the contract type, asks for",
+    "the tidy output and uses a distinct cache prefix per type"
+  ),
+  code = {
+    got <- list()
+    cached <- list()
+    # auction_revenue() and already_allocated_total_capacity() are not tidy by
+    # default
+    fake <- \(...) {
+      got[[length(got) + 1L]] <<- list(...)
+      data.frame(x = 1L)
+    }
+    run <- \(...) {
+      .with_imp_bindings(
+        bindings = list(
+          implicit_offered_transfer_capacities = fake,
+          already_allocated_total_capacity = fake,
+          auction_revenue = fake
+        ),
+        expr = testthat::with_mocked_bindings(
+          safe_to_cache = \(df, prefix, args_list) {
+            force(df)
+            cached[[length(cached) + 1L]] <<- c(prefix = prefix, args_list)
+            "csv"
+          },
+          .package = "entsoeapi.mcp",
+          entsoeapi.mcp:::tool_border_capacity(
+            eic_in = "10YBA-JPCC-----D", eic_out = "10YHR-HEP------M",
+            period_start = "2026-12-08", period_end = "2026-12-10", ...
+          )
+        )
+      )
+    }
+    run()
+    run(type = "allocated", contract_type = "A03")
+    run(type = "auction_revenue", contract_type = "A04")
+    for (args in got) {
+      testthat::expect_identical(object = args$eic_in, "10YBA-JPCC-----D")
+      testthat::expect_identical(object = args$eic_out, "10YHR-HEP------M")
+      testthat::expect_true(object = args$tidy_output)
+    }
+    testthat::expect_identical(
+      object = vapply(got, \(a) a$contract_type, ""),
+      expected = c("A01", "A03", "A04")
+    )
+    testthat::expect_identical(
+      object = vapply(cached, \(a) a$prefix, ""),
+      expected = paste0(
+        "border_capacity_",
+        c("implicit_offered", "allocated", "auction_revenue")
+      )
+    )
+    # the contract type is part of the cache key
+    testthat::expect_identical(
+      object = vapply(cached, \(a) a$contract_type, ""),
+      expected = c("A01", "A03", "A04")
+    )
+  }
+)
+
+
+testthat::test_that(
+  desc = "tool_border_capacity names the valid types for an unknown one",
+  code = {
+    testthat::expect_error(
+      object = entsoeapi.mcp:::tool_border_capacity(
+        eic_in = "10YBA-JPCC-----D", eic_out = "10YHR-HEP------M",
+        period_start = "2026-12-08", period_end = "2026-12-10",
+        type = "ntc"
+      ),
+      regexp = "Unknown type 'ntc'.*implicit_offered.*dc_link_limits"
+    )
+  }
+)
+
+
+testthat::test_that(
+  desc = "the border_capacity description warns about its two traps",
+  code = {
+    text <- entsoeapi.mcp:::tool_border_capacity@description
+    # nominated series overlap, revenue is an amount per point
+    testthat::expect_match(object = text, regexp = "never add them up")
+    testthat::expect_match(object = text, regexp = "SUM it for the total")
+  }
+)
+
+
 # ── tool_congestion_management switch() branches ─────────────────────────────
 
 testthat::test_that(

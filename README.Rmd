@@ -172,7 +172,7 @@ docker ps -q --filter ancestor=sbudai/entsoeapi.mcp:latest | xargs -r docker rm 
 
 ### Step 4 — Restart your client and verify
 
-Restart your client, or start a new session, so it launches the server. It should list an **entsoe** server with 32 tools (in Claude Code and Codex, `/mcp` shows it). Then ask:
+Restart your client, or start a new session, so it launches the server. It should list an **entsoe** server with 33 tools (in Claude Code and Codex, `/mcp` shows it). Then ask:
 
 > *"What is the EIC code for Germany?"*
 
@@ -397,6 +397,19 @@ One tool (`gen_capacity`) with a `per_unit` parameter:
 | `total_commercial_sched` | 12.1.F | Total commercial schedules |
 | `net_positions` | 12.1.E | Net positions |
 | `forecasted_transfer_capacities` | 11.1 | Forecasted transfer capacities |
+
+### Border capacity
+
+One tool (`border_capacity`) with a `type` parameter. All types take `eic_in` and `eic_out`; the direction matters:
+
+| `type` value | ENTSO-E dataset | Description |
+|----|----|----|
+| `implicit_offered` *(default)* | 11.1 | Capacity offered to market coupling, day-ahead or intraday (`contract_type`) |
+| `continuous_offered` | 11.1 | Capacity offered to continuous intraday trading |
+| `allocated` | 12.1.C | Already allocated capacity, per `contract_type` |
+| `nominated` | 12.1.B | Nominated capacity: one series per contract type, not to be added up |
+| `auction_revenue` | 12.1.A | Revenue of explicit auctions, per `contract_type` |
+| `dc_link_limits` | 11.3 | Intraday limits of DC links |
 
 ### Congestion management
 

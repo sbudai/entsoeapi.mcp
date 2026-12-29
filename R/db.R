@@ -289,7 +289,7 @@ db_table_name <- function(prefix, args_list) {
 #' columns. Tables without a point timestamp fall back to "more than one
 #' distinct value".
 #'
-#' The descriptive columns (production type, direction, price category) come
+#' The descriptive columns (production type, direction, contract type) come
 #' before it for the same reason: an id says nothing to the reader.
 #'
 #' Actual generation has a series of its own for the consumption of a unit
@@ -323,7 +323,7 @@ db_table_name <- function(prefix, args_list) {
     "ts_mkt_psr_type_def", "ts_mkt_psr_type_psr_name",
     "ts_registered_resource_name", "ts_flow_direction_def",
     "imbalance_price_category_def", "financial_price_descriptor_type_def",
-    "ts_mrid"
+    "market_agreement_type_def", "ts_mrid"
   )
   cols_to_check <- intersect(x = candidates, y = cols)
 

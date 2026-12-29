@@ -106,6 +106,7 @@ GROUP BY 1 ORDER BY 1
 | Transfer capacity (NTC, offered, forecast) | `net_transfer_capacities`, `explicit_offered_transfer_capacities`, `forecasted_transfer_capacities` | per border |
 | Commercial schedules, net position | `day_ahead_commercial_sched`, `total_commercial_sched`, `net_positions` | |
 | Flow-based market coupling | `flow_based_allocations` | Core / CWE region |
+| Capacity offered to market coupling or continuous trading, allocated or nominated capacity, auction revenue, DC link limits | `border_capacity` | `eic_in`, `eic_out`; `type`: `implicit_offered` (default), `continuous_offered`, `allocated`, `nominated`, `auction_revenue`, `dc_link_limits`; `contract_type` for the first, `allocated` and `auction_revenue` |
 | Congestion income, third-country capacity | `congestion_income`, `allocated_transfer_capacities_3rd_countries` | |
 | Redispatching, countertrading, congestion management costs | `congestion_management` | `type`: `redispatching_internal` (control-area `eic`), `redispatching_cross_border` and `countertrading` (`eic_in`, `eic_out`; try both directions), `costs` (monthly, currency in `ts_currency_unit_name`) |
 | Plant or grid outages | `outages_gen_units`, `outages_prod_units`, `outages_transmission_grid` | |
@@ -131,6 +132,10 @@ Each tool's own description lists its remaining codes and options.
   consumed (pumped storage, for example). Those rows have an empty
   `ts_in_bidding_zone_domain_name`; for generation, filter
   `WHERE ts_in_bidding_zone_domain_name IS NOT NULL`.
+- **Nominated capacity is not additive.** `border_capacity` with
+  `type = "nominated"` holds one series per contract type, and the intraday
+  one appears to include the daily and the long-term one. Filter on
+  `market_agreement_type_def`; never add them up.
 - **Rows outside the requested days.** ENTSO-E returns a contract or document
   that touches the period as a whole, e.g. reserve contracts. When the
   envelope has a NOTE about it, add its filter on `ts_point_dt_start_cet`.

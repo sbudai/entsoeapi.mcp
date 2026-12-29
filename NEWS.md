@@ -6,6 +6,16 @@ editor_options:
 
 # entsoeapi.mcp (development version)
 
+## New functionality
+
+- **New `border_capacity` tool**, one tool with a `type` argument for six kinds
+  of capacity data per border: `implicit_offered` (default) and
+  `continuous_offered` (11.1), `allocated` (12.1.C), `nominated` (12.1.B),
+  `auction_revenue` (12.1.A) and `dc_link_limits` (11.3).
+
+- **The warning about several series names the contract types** when they
+  overlap, e.g. in the nominated capacity, instead of only listing `ts_mrid`.
+
 ## Bug fixes
 
 - **The outage tools say how active outages appear in the result.** Only

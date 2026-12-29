@@ -589,6 +589,41 @@ testthat::test_that(
 )
 
 testthat::test_that(
+  desc = "db_store() names the contract types of overlapping series, not ids",
+  code = {
+    .clear_db()
+    # shape of a real total_nominated_capacity() table (BA <- HR, 2026-12-09)
+    t <- as.POSIXct(c("2026-12-09 00:00", "2026-12-09 01:00"), tz = "UTC")
+    agreements <- c("Daily contract", "Long term contract", "Intraday contract")
+    df <- data.frame(
+      market_agreement_type_def = rep(agreements, each = 2L),
+      ts_mrid = rep(1:3, each = 2L),
+      ts_point_dt_start = rep(t, 3L),
+      ts_point_quantity = c(346, 346, 1, 1, 352, 354)
+    )
+    env <- entsoeapi.mcp:::db_store(
+      df = df, prefix = "ms_contract_test",
+      args_list = list(seed = "multi-series-contract")
+    )
+    testthat::expect_match(
+      object = env,
+      regexp = paste(
+        "market_agreement_type_def: Daily contract, Intraday contract,",
+        "Long term contract"
+      ),
+      fixed = TRUE
+    )
+    testthat::expect_no_match(object = env, regexp = "ts_mrid: ", fixed = TRUE)
+    # one contract after the other is not an overlap
+    env <- entsoeapi.mcp:::db_store(
+      df = df[c(1L, 4L), ], prefix = "ms_contract_test",
+      args_list = list(seed = "multi-series-contract-in-turn")
+    )
+    testthat::expect_no_match(object = env, regexp = "WARNING: multiple series")
+  }
+)
+
+testthat::test_that(
   desc = paste(
     "db_store() does not warn about a column that only changes over time"
   ),
