@@ -5,8 +5,8 @@
 
 <!-- badges: start -->
 
-![Tests](https://img.shields.io/badge/tests-148%20passing-brightgreen)
-![Coverage](https://img.shields.io/badge/coverage-99%25-brightgreen)
+![Tests](https://img.shields.io/badge/tests-190%20passing-brightgreen)
+![Coverage](https://img.shields.io/badge/coverage-98%25-brightgreen)
 ![Tools](https://img.shields.io/badge/tools-33-blue)
 ![R](https://img.shields.io/badge/R-%E2%89%A5%204.2.0-blue)
 ![License](https://img.shields.io/badge/license-MIT-blue)
@@ -628,9 +628,9 @@ non-root `mcp` user. Override the R version with
 
 ## Testing
 
-The package ships with **131 unit tests** that exercise every tool
-wrapper, every dispatch branch, and every utility — yielding **99% line
-coverage** across `R/run.R`, `R/tools.R`, and `R/utils.R`.
+The package ships with **190 unit tests** that exercise every tool
+wrapper, every dispatch branch, and every utility — yielding **98% line
+coverage** across `R/run.R`, `R/tools.R`, `R/utils.R`, and `R/db.R`.
 
 Run the suite locally:
 
@@ -671,10 +671,10 @@ the Transparency Platform.
     ├── tests
     |   ├── testthat.R        # Test framework helper
     |   └── testthat
-    |       ├── test-run.R    # Unit tests of run.R (16 tests)
-    |       ├── test-tools.R  # Unit tests of tools.R (68 tests)
-    |       ├── test-utils.R  # Unit tests of utils.R (21 tests)
-    |       └── test-db.R     # Unit tests of db.R (43 tests)
+    |       ├── test-run.R    # Unit tests of run.R (19 tests)
+    |       ├── test-tools.R  # Unit tests of tools.R (93 tests)
+    |       ├── test-utils.R  # Unit tests of utils.R (24 tests)
+    |       └── test-db.R     # Unit tests of db.R (54 tests)
     ├── inst
     |   └── skills
     |       └── entsoe-market-data

@@ -602,7 +602,7 @@ The image is built in two stages: [`rocker/r-ver`](https://rocker-project.org) i
 
 ## Testing
 
-The package ships with **`r n_tests_total` unit tests** that exercise every tool wrapper, every dispatch branch, and every utility — yielding **`r cov_pct`% line coverage** across `R/run.R`, `R/tools.R`, and `R/utils.R`.
+The package ships with **`r n_tests_total` unit tests** that exercise every tool wrapper, every dispatch branch, and every utility — yielding **`r cov_pct`% line coverage** across `R/run.R`, `R/tools.R`, `R/utils.R`, and `R/db.R`.
 
 Run the suite locally:
 
