@@ -24,6 +24,20 @@ period_start_desc <- paste(
 )
 
 
+#' Note on the status codes in the descriptions of the outage tools.
+#'
+#' Only cancelled and withdrawn outages carry a status in the result; a model
+#' filtering on 'Active' would find nothing.
+#'
+#' @noRd
+outage_status_desc <- paste(
+  "doc_status: 'A05' active, 'A09' cancelled, 'A13' withdrawn (omitted =",
+  "active + cancelled). In the result active outages have no status: select",
+  "them WHERE doc_status IS NULL, not = 'Active'. The column is missing when",
+  "all outages are active."
+)
+
+
 # ============================================================
 # EIC Lookup Tools (no date params)
 # ============================================================
@@ -150,6 +164,11 @@ period_start_desc <- paste(
 #' @importFrom entsoeapi explicit_offered_transfer_capacities
 #' @importFrom entsoeapi flow_based_allocations
 #' @importFrom entsoeapi allocated_transfer_capacities_3rd_countries
+#' @importFrom entsoeapi implicit_offered_transfer_capacities
+#' @importFrom entsoeapi continuous_offered_transfer_capacities
+#' @importFrom entsoeapi already_allocated_total_capacity auction_revenue
+#' @importFrom entsoeapi total_nominated_capacity
+#' @importFrom entsoeapi intraday_cross_border_transfer_limits
 #' @importFrom entsoeapi cross_border_physical_flows total_commercial_sched
 #' @importFrom entsoeapi net_positions forecasted_transfer_capacities
 #' @importFrom entsoeapi outages_gen_units outages_prod_units
@@ -995,6 +1014,113 @@ tool_allocated_transfer_capacities_3rd_countries <- tool(  # nolint: object_leng
 )
 
 
+# Nominated capacity: the intraday series equals the total commercial schedule
+# and the daily one the day-ahead schedule at every point of three borders
+# (November 2026), hence the "never add them up" in the description. A later
+# series can be lower than an earlier one: schedules are also reduced.
+tool_border_capacity <- tool(
+  name = "border_capacity",
+  fun = \(
+    eic_in, eic_out, period_start, period_end, type = "implicit_offered",
+    contract_type = "A01"
+  ) {
+    ps <- parse_date(period_start)
+    pe <- parse_date(period_end)
+    switch(
+      type,
+      implicit_offered = implicit_offered_transfer_capacities(
+        eic_in = eic_in, eic_out = eic_out, period_start = ps, period_end = pe,
+        contract_type = contract_type, tidy_output = TRUE
+      ),
+      continuous_offered = continuous_offered_transfer_capacities(
+        eic_in = eic_in, eic_out = eic_out, period_start = ps, period_end = pe,
+        tidy_output = TRUE
+      ),
+      allocated = already_allocated_total_capacity(
+        eic_in = eic_in, eic_out = eic_out, period_start = ps, period_end = pe,
+        contract_type = contract_type, tidy_output = TRUE
+      ),
+      nominated = total_nominated_capacity(
+        eic_in = eic_in, eic_out = eic_out, period_start = ps, period_end = pe,
+        tidy_output = TRUE
+      ),
+      auction_revenue = auction_revenue(
+        eic_in = eic_in, eic_out = eic_out, period_start = ps, period_end = pe,
+        contract_type = contract_type, tidy_output = TRUE
+      ),
+      dc_link_limits = intraday_cross_border_transfer_limits(
+        eic_in = eic_in, eic_out = eic_out, period_start = ps, period_end = pe,
+        tidy_output = TRUE
+      ),
+      stop(
+        "Unknown type '", type, "'. Use: implicit_offered,",
+        " continuous_offered, allocated, nominated, auction_revenue,",
+        " dc_link_limits"
+      )
+    ) |>
+      safe_to_cache(
+        prefix = paste0("border_capacity_", type),
+        args_list = list(
+          eic_in = eic_in, eic_out = eic_out,
+          period_start = period_start, period_end = period_end,
+          type = type, contract_type = contract_type
+        )
+      )
+  },
+  description = paste(
+    "Get real capacity data of one border and direction: what was offered,",
+    "allocated and nominated, the revenue of explicit auctions, and the limits",
+    "of DC links. Use for requests about capacity offered to market coupling",
+    "(implicit auctions) or to continuous intraday trading, already allocated",
+    "capacity (AAC), nominated capacity, auction revenue, or DC",
+    "interconnector limits. For the NTC use forecasted_transfer_capacities or",
+    "net_transfer_capacities; for the capacity offered in explicit auctions",
+    "use explicit_offered_transfer_capacities.",
+    "Returns actual ENTSO-E data - do NOT generate synthetic values.",
+    "type: 'implicit_offered' (11.1, default; contract_type 'A01' day ahead or",
+    "'A07' intraday, which holds up to three auctions, told apart by",
+    "ts_classification_sequence_position), 'continuous_offered' (11.1,",
+    "intraday), 'allocated' (12.1.C; one contract_type per call), 'nominated'",
+    "(12.1.B; one series per market_agreement_type_def, each the state after",
+    "that stage: the intraday series equals the total commercial schedule, the",
+    "daily one the day-ahead schedule, so never add them up),",
+    "'auction_revenue' (12.1.A; one contract_type per call; the",
+    "amount in ts_point_price_amount is per point, also for monthly and yearly",
+    "contracts, so SUM it for the total), 'dc_link_limits' (11.3, intraday;",
+    "only some DC links have data; for France - Great Britain the British side",
+    "is '11Y0-0000-0265-K', not the bidding zone of GB). Values are MW, except",
+    "the revenue.",
+    "The direction matters: swap eic_in and eic_out for the other one."
+  ),
+  arguments = list(
+    eic_in = type_string(
+      description = "EIC code of the importing bidding zone or control area."
+    ),
+    eic_out = type_string(
+      description = "EIC code of the exporting bidding zone or control area."
+    ),
+    period_start = type_string(description = period_start_desc),
+    period_end = type_string(description = period_end_desc),
+    type = type_string(
+      description = paste(
+        "Series: 'implicit_offered' (default), 'continuous_offered',",
+        "'allocated', 'nominated', 'auction_revenue', 'dc_link_limits'."
+      ),
+      required = FALSE
+    ),
+    contract_type = type_string(
+      description = paste(
+        "Used with 'implicit_offered' ('A01' day ahead or 'A07' intraday),",
+        "'allocated' and 'auction_revenue' ('A01' Daily, 'A02' Weekly, 'A03'",
+        "Monthly, 'A04' Yearly, 'A06' Long term, 'A07' Intraday, 'A08'",
+        "Quarterly). Default 'A01'."
+      ),
+      required = FALSE
+    )
+  )
+)
+
+
 # ============================================================
 # Transmission Tools
 # ============================================================
@@ -1207,9 +1333,9 @@ tool_outages_gen_units <- tool(
     "unavailability of power plants, or generation unit outage data.",
     "Returns actual ENTSO-E data - do NOT generate synthetic outage records.",
     "Technical: unavailability of generation units (15.1.A&B).",
-    "Max 1-year API limit. doc_status: 'A05' active, 'A09' cancelled, 'A13'",
-    "withdrawn (NULL = active+cancelled). event_nature: 'A53' planned, 'A54'",
-    "unplanned (NULL = both)."
+    "Max 1-year API limit.",
+    outage_status_desc,
+    "event_nature: 'A53' planned, 'A54' unplanned (omitted = both)."
   ),
   arguments = list(
     eic = type_string(
@@ -1263,8 +1389,9 @@ tool_outages_prod_units <- tool(
     "outages or planned maintenance of individual production units.",
     "Returns actual ENTSO-E data - do NOT generate synthetic outage records.",
     "Technical: unavailability of production units (15.1.C&D).",
-    "Max 1-year API limit. doc_status: 'A05' active, 'A09' cancelled, 'A13'",
-    "withdrawn. event_nature: 'A53' planned, 'A54' unplanned."
+    "Max 1-year API limit.",
+    outage_status_desc,
+    "event_nature: 'A53' planned, 'A54' unplanned (omitted = both)."
   ),
   arguments = list(
     eic = type_string(
@@ -1320,8 +1447,9 @@ tool_outages_transmission_grid <- tool(
     "Returns actual ENTSO-E data - do NOT generate synthetic outage records.",
     "Technical: unavailability in the transmission grid (10.1.A&B) on a",
     "border. Max 1-year API limit. Requires both eic_in and eic_out for the",
-    "affected border. doc_status: 'A05' active, 'A09' cancelled, 'A13'",
-    "withdrawn. event_nature: 'A53' planned, 'A54' unplanned."
+    "affected border.",
+    outage_status_desc,
+    "event_nature: 'A53' planned, 'A54' unplanned (omitted = both)."
   ),
   arguments = list(
     eic_in = type_string(

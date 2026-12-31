@@ -48,7 +48,7 @@ navbar:
       href: articles/tools.html
 reference:
   - title: Server
-    desc: Start the MCP server. The 32 tools it exposes are listed under Tools.
+    desc: Start the MCP server. The tools it exposes are listed under Tools.
     contents:
       - run
 articles:

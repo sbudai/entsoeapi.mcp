@@ -5,9 +5,9 @@
 
 <!-- badges: start -->
 
-![Tests](https://img.shields.io/badge/tests-148%20passing-brightgreen)
-![Coverage](https://img.shields.io/badge/coverage-99%25-brightgreen)
-![Tools](https://img.shields.io/badge/tools-32-blue)
+![Tests](https://img.shields.io/badge/tests-191%20passing-brightgreen)
+![Coverage](https://img.shields.io/badge/coverage-98%25-brightgreen)
+![Tools](https://img.shields.io/badge/tools-33-blue)
 ![R](https://img.shields.io/badge/R-%E2%89%A5%204.2.0-blue)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
@@ -141,7 +141,7 @@ docker ps -q --filter ancestor=sbudai/entsoeapi.mcp:latest | xargs -r docker rm 
 
 ### Step 4 — Restart your client and verify
 
-Restart your client, or start a new session, so it launches the server. It should list an **entsoe** server with 32 tools (in Claude Code and Codex, `/mcp` shows it). Then ask:
+Restart your client, or start a new session, so it launches the server. It should list an **entsoe** server with 33 tools (in Claude Code and Codex, `/mcp` shows it). Then ask:
 
 > *"What is the EIC code for Germany?"*
 
@@ -297,9 +297,9 @@ Other setups need only the steps of every upgrade.
 
 ------------------------------------------------------------------------
 
-## Available tools (32)
+## Available tools (33)
 
-The 22 time-series tools return a compact envelope pointing at a cached
+The time-series tools return a compact envelope pointing at a cached
 DuckDB table (`{table, rows, schema, preview, SQL hint}`). Use
 `sql_query` to aggregate or join. EIC lookup tools and `get_news` return
 CSV directly. All date parameters use **Central European time (CET/CEST)** and **YYYY-MM-DD format**.
@@ -369,6 +369,19 @@ One tool (`gen_capacity`) with a `per_unit` parameter:
 | `total_commercial_sched` | 12.1.F | Total commercial schedules |
 | `net_positions` | 12.1.E | Net positions |
 | `forecasted_transfer_capacities` | 11.1 | Forecasted transfer capacities |
+
+### Border capacity
+
+One tool (`border_capacity`) with a `type` parameter. All types take `eic_in` and `eic_out`; the direction matters:
+
+| `type` value | ENTSO-E dataset | Description |
+|----|----|----|
+| `implicit_offered` *(default)* | 11.1 | Capacity offered to market coupling, day-ahead or intraday (`contract_type`) |
+| `continuous_offered` | 11.1 | Capacity offered to continuous intraday trading |
+| `allocated` | 12.1.C | Already allocated capacity, per `contract_type` |
+| `nominated` | 12.1.B | Nominated capacity: one series per contract type, not to be added up |
+| `auction_revenue` | 12.1.A | Revenue of explicit auctions, per `contract_type` |
+| `dc_link_limits` | 11.3 | Intraday limits of DC links. For France–Great Britain use `11Y0-0000-0265-K` for the British side |
 
 ### Congestion management
 
@@ -546,7 +559,7 @@ pitfalls (several series in one table, UTC versus local timestamps). It needs th
   grouping by local day or hour.
 - **Resolution**: Load and generation data is typically at 15-minute or
   1-hour intervals
-- **Row cap**: The 21 time-series tools store their **full result** in
+- **Row cap**: The time-series tools store their **full result** in
   DuckDB — no row cap at the fetch stage. The cap applies to `sql_query`
   output (default 100 rows) to keep aggregated results compact; raise
   `max_rows` explicitly when you need raw rows for plotting (e.g. 800
@@ -615,9 +628,9 @@ non-root `mcp` user. Override the R version with
 
 ## Testing
 
-The package ships with **131 unit tests** that exercise every tool
-wrapper, every dispatch branch, and every utility — yielding **99% line
-coverage** across `R/run.R`, `R/tools.R`, and `R/utils.R`.
+The package ships with **191 unit tests** that exercise every tool
+wrapper, every dispatch branch, and every utility — yielding **98% line
+coverage** across `R/run.R`, `R/tools.R`, `R/utils.R`, and `R/db.R`.
 
 Run the suite locally:
 
@@ -652,16 +665,16 @@ the Transparency Platform.
     ├── RELEASE_CHECKLIST     # What to check during launching a new version
     ├── R/
     |   ├── run.R             # Entry point: run() → mcp_server(tools = all_tools()), server instructions
-    |   ├── tools.R           # All 32 ellmer::tool() definitions
+    |   ├── tools.R           # All 33 ellmer::tool() definitions
     |   ├── utils.R           # parse_date(), slim_ts(), safe_to_csv(), safe_to_cache()
     |   └── db.R              # In-memory DuckDB singleton + sql_query / list / describe / export helpers
     ├── tests
     |   ├── testthat.R        # Test framework helper
     |   └── testthat
-    |       ├── test-run.R    # Unit tests of run.R (16 tests)
-    |       ├── test-tools.R  # Unit tests of tools.R (68 tests)
-    |       ├── test-utils.R  # Unit tests of utils.R (21 tests)
-    |       └── test-db.R     # Unit tests of db.R (43 tests)
+    |       ├── test-run.R    # Unit tests of run.R (19 tests)
+    |       ├── test-tools.R  # Unit tests of tools.R (93 tests)
+    |       ├── test-utils.R  # Unit tests of utils.R (24 tests)
+    |       └── test-db.R     # Unit tests of db.R (55 tests)
     ├── inst
     |   └── skills
     |       └── entsoe-market-data
@@ -676,14 +689,14 @@ the Transparency Platform.
 
 ### Token budget design
 
-Tool results from the 21 time-series tools are inserted into an
+Tool results from the time-series tools are inserted into an
 in-process **DuckDB** (in-memory, per session) and the LLM gets a
 compact envelope back — table name, row count, column schema, a 5-row
 preview, and an SQL hint. The LLM then issues SQL via `sql_query` to
 aggregate, filter, or join inside the container, so only the
 *aggregated* result ever reaches the prompt context. `slim_ts()` still
 drops constant metadata columns before insertion to save memory and
-preview tokens. The 5 EIC lookup tools and `get_news` keep their
+preview tokens. The EIC lookup tools and `get_news` keep their
 direct-CSV path because they’re small and interactive.
 
 ------------------------------------------------------------------------

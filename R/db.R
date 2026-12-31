@@ -289,7 +289,7 @@ db_table_name <- function(prefix, args_list) {
 #' columns. Tables without a point timestamp fall back to "more than one
 #' distinct value".
 #'
-#' The descriptive columns (production type, direction, price category) come
+#' The descriptive columns (production type, direction, contract type) come
 #' before it for the same reason: an id says nothing to the reader.
 #'
 #' Actual generation has a series of its own for the consumption of a unit
@@ -323,7 +323,7 @@ db_table_name <- function(prefix, args_list) {
     "ts_mkt_psr_type_def", "ts_mkt_psr_type_psr_name",
     "ts_registered_resource_name", "ts_flow_direction_def",
     "imbalance_price_category_def", "financial_price_descriptor_type_def",
-    "ts_mrid"
+    "market_agreement_type_def", "ts_mrid"
   )
   cols_to_check <- intersect(x = candidates, y = cols)
 
@@ -474,6 +474,9 @@ db_table_name <- function(prefix, args_list) {
 #' When the table holds several series, they are kept apart: an average over
 #' all of them would mean nothing.
 #'
+#' Auction revenue (business type B07) is an amount per point, so it is summed
+#' instead of averaged.
+#'
 #' @param table Character scalar; the DuckDB table name used in the generated
 #'   SQL.
 #' @param df Data frame; used to detect timestamp and numeric columns.
@@ -516,11 +519,12 @@ db_table_name <- function(prefix, args_list) {
   )
   if (length(ts_col) >= 1L && length(num_col) >= 1L) {
     keys <- paste(seq_len(1L + length(series$cols)), collapse = ", ")
+    is_revenue <- "B07" %in% df[["ts_business_type"]]
     return(
       paste0(
         "SELECT date_trunc('week', ", ts_col[1L], ") AS wk, ",
         paste0(series$cols, ", ", recycle0 = TRUE) |> paste(collapse = ""),
-        "AVG(", num_col[1L], ") FROM ", table,
+        if (is_revenue) "SUM(" else "AVG(", num_col[1L], ") FROM ", table,
         if (!is.null(series$where)) paste(" WHERE", series$where),
         " GROUP BY ", keys, " ORDER BY ", keys
       )

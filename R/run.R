@@ -274,6 +274,7 @@ all_tools <- function() {
     tool_flow_based_allocations,  # nolint: object_usage_linter
     tool_congestion_income,  # nolint: object_usage_linter
     tool_allocated_transfer_capacities_3rd_countries,  # nolint: object_usage_linter
+    tool_border_capacity,  # nolint: object_usage_linter
 
     # Transmission  # nolint: commented_code_linter
     tool_cross_border_physical_flows,  # nolint: object_usage_linter
