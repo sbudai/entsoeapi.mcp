@@ -1,6 +1,6 @@
 # MCP tools
 
-The server exposes **32 tools**. The time-series tools store their full
+The server exposes **33 tools**. The time-series tools store their full
 result in a session DuckDB table and return a short summary that points
 at it. The LLM then uses `sql_query` to aggregate, filter or join. The
 EIC lookup tools and `get_news` return CSV directly. All dates are
@@ -357,6 +357,42 @@ ahead, ‘A03’ = Month ahead, ‘A04’ = Year ahead.
 | `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
 | `market_agreement_type` | no | Market agreement type: ‘A01’ Day ahead (default), ‘A02’ Week ahead, ‘A03’ Month ahead, ‘A04’ Year ahead. |
 
+## Border capacity
+
+### `border_capacity`
+
+Get real capacity data of one border and direction: what was offered,
+allocated and nominated, the revenue of explicit auctions, and the
+limits of DC links. Use for requests about capacity offered to market
+coupling (implicit auctions) or to continuous intraday trading, already
+allocated capacity (AAC), nominated capacity, auction revenue, or DC
+interconnector limits. For the NTC use forecasted_transfer_capacities or
+net_transfer_capacities; for the capacity offered in explicit auctions
+use explicit_offered_transfer_capacities. Returns actual ENTSO-E data -
+do NOT generate synthetic values. type: ‘implicit_offered’ (11.1,
+default; contract_type ‘A01’ day ahead or ‘A07’ intraday, which holds up
+to three auctions, told apart by ts_classification_sequence_position),
+‘continuous_offered’ (11.1, intraday), ‘allocated’ (12.1.C; one
+contract_type per call), ‘nominated’ (12.1.B; one series per
+market_agreement_type_def, each the state after that stage: the intraday
+series equals the total commercial schedule, the daily one the day-ahead
+schedule, so never add them up), ‘auction_revenue’ (12.1.A; one
+contract_type per call; the amount in ts_point_price_amount is per
+point, also for monthly and yearly contracts, so SUM it for the total),
+‘dc_link_limits’ (11.3, intraday; only some DC links have data; for
+France - Great Britain the British side is ‘11Y0-0000-0265-K’, not the
+bidding zone of GB). Values are MW, except the revenue. The direction
+matters: swap eic_in and eic_out for the other one.
+
+| Argument | Required | Description |
+|----|----|----|
+| `eic_in` | yes | EIC code of the importing bidding zone or control area. |
+| `eic_out` | yes | EIC code of the exporting bidding zone or control area. |
+| `period_start` | yes | Start date YYYY-MM-DD (CET). Ask for the whole period at once, up to one year: the full result is cached for sql_query, however many rows it has. |
+| `period_end` | yes | End date YYYY-MM-DD (CET), exclusive: data runs up to 00:00 of this day, so pass the day after the last day wanted (e.g. 2025-01-08 for 1-7 January). |
+| `type` | no | Series: ‘implicit_offered’ (default), ‘continuous_offered’, ‘allocated’, ‘nominated’, ‘auction_revenue’, ‘dc_link_limits’. |
+| `contract_type` | no | Used with ‘implicit_offered’ (‘A01’ day ahead or ‘A07’ intraday), ‘allocated’ and ‘auction_revenue’ (‘A01’ Daily, ‘A02’ Weekly, ‘A03’ Monthly, ‘A04’ Yearly, ‘A06’ Long term, ‘A07’ Intraday, ‘A08’ Quarterly). Default ‘A01’. |
+
 ## Congestion management
 
 ### `congestion_management`
@@ -401,9 +437,11 @@ maintenance of generation units, nuclear outages, REMIT reports,
 unavailability of power plants, or generation unit outage data. Returns
 actual ENTSO-E data - do NOT generate synthetic outage records.
 Technical: unavailability of generation units (15.1.A&B). Max 1-year API
-limit. doc_status: ‘A05’ active, ‘A09’ cancelled, ‘A13’ withdrawn (NULL
-= active+cancelled). event_nature: ‘A53’ planned, ‘A54’ unplanned (NULL
-= both).
+limit. doc_status: ‘A05’ active, ‘A09’ cancelled, ‘A13’ withdrawn
+(omitted = active + cancelled). In the result active outages have no
+status: select them WHERE doc_status IS NULL, not = ‘Active’. The column
+is missing when all outages are active. event_nature: ‘A53’ planned,
+‘A54’ unplanned (omitted = both).
 
 | Argument | Required | Description |
 |----|----|----|
@@ -420,8 +458,11 @@ from the ENTSO-E Transparency Platform. Use for requests about forced
 outages or planned maintenance of individual production units. Returns
 actual ENTSO-E data - do NOT generate synthetic outage records.
 Technical: unavailability of production units (15.1.C&D). Max 1-year API
-limit. doc_status: ‘A05’ active, ‘A09’ cancelled, ‘A13’ withdrawn.
-event_nature: ‘A53’ planned, ‘A54’ unplanned.
+limit. doc_status: ‘A05’ active, ‘A09’ cancelled, ‘A13’ withdrawn
+(omitted = active + cancelled). In the result active outages have no
+status: select them WHERE doc_status IS NULL, not = ‘Active’. The column
+is missing when all outages are active. event_nature: ‘A53’ planned,
+‘A54’ unplanned (omitted = both).
 
 | Argument | Required | Description |
 |----|----|----|
@@ -440,7 +481,10 @@ actual ENTSO-E data - do NOT generate synthetic outage records.
 Technical: unavailability in the transmission grid (10.1.A&B) on a
 border. Max 1-year API limit. Requires both eic_in and eic_out for the
 affected border. doc_status: ‘A05’ active, ‘A09’ cancelled, ‘A13’
-withdrawn. event_nature: ‘A53’ planned, ‘A54’ unplanned.
+withdrawn (omitted = active + cancelled). In the result active outages
+have no status: select them WHERE doc_status IS NULL, not = ‘Active’.
+The column is missing when all outages are active. event_nature: ‘A53’
+planned, ‘A54’ unplanned (omitted = both).
 
 | Argument | Required | Description |
 |----|----|----|

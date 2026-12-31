@@ -25,7 +25,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">entsoeapi.mcp</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.4</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -48,9 +48,22 @@
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Changelog</h1>
-      <small>Source: <a href="https://github.com/sbudai/entsoeapi.mcp/blob/v0.7.4/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
+      <small>Source: <a href="https://github.com/sbudai/entsoeapi.mcp/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.8.0" id="entsoeapimcp-080">entsoeapi.mcp 0.8.0<a class="anchor" aria-label="anchor" href="#entsoeapimcp-080"></a></h2>
+<div class="section level3">
+<h3 id="new-functionality-0-8-0">New functionality<a class="anchor" aria-label="anchor" href="#new-functionality-0-8-0"></a></h3>
+<ul><li><p><strong>New <code>border_capacity</code> tool</strong>, one tool with a <code>type</code> argument for six kinds of capacity data per border: <code>implicit_offered</code> (default) and <code>continuous_offered</code> (11.1), <code>allocated</code> (12.1.C), <code>nominated</code> (12.1.B), <code>auction_revenue</code> (12.1.A) and <code>dc_link_limits</code> (11.3).</p></li>
+<li><p><strong>The warning about several series names the contract types</strong> when they overlap, e.g. in the nominated capacity, instead of only listing <code>ts_mrid</code>.</p></li>
+</ul></div>
+<div class="section level3">
+<h3 id="bug-fixes-0-8-0">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-0-8-0"></a></h3>
+<ul><li>
+<strong>The outage tools say how active outages appear in the result.</strong> Only cancelled and withdrawn outages have a <code>doc_status</code>; it is empty for active ones, so a filter on “Active” found nothing.</li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.7.4" id="entsoeapimcp-074">entsoeapi.mcp 0.7.4<a class="anchor" aria-label="anchor" href="#entsoeapimcp-074"></a></h2>
 <div class="section level3">

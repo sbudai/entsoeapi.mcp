@@ -26,8 +26,10 @@ Run `devtools::spell_check()` — no spelling errors in docs
 
 Run `devtools::document()` — regenerate all `.Rd` files and `NAMESPACE`
 
-Run `devtools::build_readme()` — locate `README.Rmd` and build it into
-`README.md`
+Every text change in `README.Rmd` is also made by hand in `README.md`,
+and vice versa — do not run `devtools::build_readme()`: it breaks the
+badges (inline R is not evaluated inside their URLs) and rewraps the
+text
 
 Verify README badges (tests, coverage, tools, R, license) render
 correctly on GitHub
@@ -41,6 +43,15 @@ Run `devtools::test()` — all tests pass, no unexpected skips
 
 Run `covr::package_coverage()` — no significant test coverage regression
 (target: 100%)
+
+Check the numbers in `README.md` against the current package — they do
+not update themselves when `README.md` is edited by hand:  
+`Rscript -e 'r <- as.data.frame(devtools::test(reporter = "silent")); print(table(r$file)); cat("tests:", nrow(r), " tools:", length(entsoeapi.mcp:::all_tools()), "\n")'`  
+— compare the total with the tests badge and the “Testing” section, the
+per-file counts with the “Repository structure” tree, the number of
+tools with the tools badge and the text (also in `README.Rmd`), and the
+rounded result of the previous step with the coverage badge and the
+“Testing” section
 
 Run `semgrep ci` in CLI — to check security vulnerabilities
 

@@ -41,7 +41,7 @@
 
     <a class="navbar-brand me-2" href="index.html">entsoeapi.mcp</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.4</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.8.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -70,7 +70,7 @@
 <div class="page-header"><h1 id="entsoeapimcp">entsoeapi.mcp<a class="anchor" aria-label="anchor" href="#entsoeapimcp"></a>
 </h1></div>
 <!-- badges: start -->
-<p><img src="https://img.shields.io/badge/tests-148%20passing-brightgreen" alt="Tests"><img src="https://img.shields.io/badge/coverage-99%25-brightgreen" alt="Coverage"><img src="https://img.shields.io/badge/tools-32-blue" alt="Tools"><img src="https://img.shields.io/badge/R-%E2%89%A5%204.2.0-blue" alt="R"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License"></p>
+<p><img src="https://img.shields.io/badge/tests-191%20passing-brightgreen" alt="Tests"><img src="https://img.shields.io/badge/coverage-98%25-brightgreen" alt="Coverage"><img src="https://img.shields.io/badge/tools-33-blue" alt="Tools"><img src="https://img.shields.io/badge/R-%E2%89%A5%204.2.0-blue" alt="R"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License"></p>
 <!-- badges: end -->
 <p>An <a href="https://modelcontextprotocol.io" class="external-link">MCP</a> server that gives AI assistants live access to the <a href="https://transparency.entsoe.eu" class="external-link">ENTSO-E Transparency Platform</a>: European electricity prices, load, generation, transmission, outages and balancing data, asked for in plain language. It works with any MCP client that can start a local command, such as Claude Desktop, Claude Code, OpenAI Codex, VS Code (GitHub Copilot) or Cursor.</p>
 <p>Built in pure R on top of <a href="https://github.com/krose/entsoeapi" class="external-link"><code>entsoeapi</code></a> and <a href="https://github.com/posit-dev/mcptools" class="external-link"><code>mcptools</code></a>. Distributed as a container image for Docker or Podman — no R installation required.</p>
@@ -214,7 +214,7 @@
 <div class="section level3">
 <h3 id="step-4--restart-your-client-and-verify">Step 4 — Restart your client and verify<a class="anchor" aria-label="anchor" href="#step-4--restart-your-client-and-verify"></a>
 </h3>
-<p>Restart your client, or start a new session, so it launches the server. It should list an <strong>entsoe</strong> server with 32 tools (in Claude Code and Codex, <code>/mcp</code> shows it). Then ask:</p>
+<p>Restart your client, or start a new session, so it launches the server. It should list an <strong>entsoe</strong> server with 33 tools (in Claude Code and Codex, <code>/mcp</code> shows it). Then ask:</p>
 <blockquote>
 <p><em>“What is the EIC code for Germany?”</em></p>
 </blockquote>
@@ -357,9 +357,9 @@
 </div>
 </div>
 <div class="section level2">
-<h2 id="available-tools-32">Available tools (32)<a class="anchor" aria-label="anchor" href="#available-tools-32"></a>
+<h2 id="available-tools-33">Available tools (33)<a class="anchor" aria-label="anchor" href="#available-tools-33"></a>
 </h2>
-<p>The 22 time-series tools return a compact envelope pointing at a cached DuckDB table (<code>{table, rows, schema, preview, SQL hint}</code>). Use <code>sql_query</code> to aggregate or join. EIC lookup tools and <code>get_news</code> return CSV directly. All date parameters use <strong>Central European time (CET/CEST)</strong> and <strong>YYYY-MM-DD format</strong>.</p>
+<p>The time-series tools return a compact envelope pointing at a cached DuckDB table (<code>{table, rows, schema, preview, SQL hint}</code>). Use <code>sql_query</code> to aggregate or join. EIC lookup tools and <code>get_news</code> return CSV directly. All date parameters use <strong>Central European time (CET/CEST)</strong> and <strong>YYYY-MM-DD format</strong>.</p>
 <div class="section level3">
 <h3 id="eic-lookup">EIC lookup<a class="anchor" aria-label="anchor" href="#eic-lookup"></a>
 </h3>
@@ -620,6 +620,60 @@
 <td><code>forecasted_transfer_capacities</code></td>
 <td>11.1</td>
 <td>Forecasted transfer capacities</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="section level3">
+<h3 id="border-capacity">Border capacity<a class="anchor" aria-label="anchor" href="#border-capacity"></a>
+</h3>
+<p>One tool (<code>border_capacity</code>) with a <code>type</code> parameter. All types take <code>eic_in</code> and <code>eic_out</code>; the direction matters:</p>
+<table class="table">
+<colgroup>
+<col width="33%">
+<col width="33%">
+<col width="33%">
+</colgroup>
+<thead><tr>
+<th>
+<code>type</code> value</th>
+<th>ENTSO-E dataset</th>
+<th>Description</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>
+<code>implicit_offered</code> <em>(default)</em>
+</td>
+<td>11.1</td>
+<td>Capacity offered to market coupling, day-ahead or intraday (<code>contract_type</code>)</td>
+</tr>
+<tr>
+<td><code>continuous_offered</code></td>
+<td>11.1</td>
+<td>Capacity offered to continuous intraday trading</td>
+</tr>
+<tr>
+<td><code>allocated</code></td>
+<td>12.1.C</td>
+<td>Already allocated capacity, per <code>contract_type</code>
+</td>
+</tr>
+<tr>
+<td><code>nominated</code></td>
+<td>12.1.B</td>
+<td>Nominated capacity: one series per contract type, not to be added up</td>
+</tr>
+<tr>
+<td><code>auction_revenue</code></td>
+<td>12.1.A</td>
+<td>Revenue of explicit auctions, per <code>contract_type</code>
+</td>
+</tr>
+<tr>
+<td><code>dc_link_limits</code></td>
+<td>11.3</td>
+<td>Intraday limits of DC links. For France–Great Britain use <code>11Y0-0000-0265-K</code> for the British side</td>
 </tr>
 </tbody>
 </table>
@@ -970,7 +1024,7 @@
 <li>
 <strong>Resolution</strong>: Load and generation data is typically at 15-minute or 1-hour intervals</li>
 <li>
-<strong>Row cap</strong>: The 21 time-series tools store their <strong>full result</strong> in DuckDB — no row cap at the fetch stage. The cap applies to <code>sql_query</code> output (default 100 rows) to keep aggregated results compact; raise <code>max_rows</code> explicitly when you need raw rows for plotting (e.g. 800 for a month of hourly data). A truncation notice is appended when output is cut.</li>
+<strong>Row cap</strong>: The time-series tools store their <strong>full result</strong> in DuckDB — no row cap at the fetch stage. The cap applies to <code>sql_query</code> output (default 100 rows) to keep aggregated results compact; raise <code>max_rows</code> explicitly when you need raw rows for plotting (e.g. 800 for a month of hourly data). A truncation notice is appended when output is cut.</li>
 <li>
 <strong>Max range</strong>: Most time-series tools accept up to 1 year per query</li>
 <li>
@@ -1019,7 +1073,7 @@
 <div class="section level2">
 <h2 id="testing">Testing<a class="anchor" aria-label="anchor" href="#testing"></a>
 </h2>
-<p>The package ships with <strong>131 unit tests</strong> that exercise every tool wrapper, every dispatch branch, and every utility — yielding <strong>99% line coverage</strong> across <code>R/run.R</code>, <code>R/tools.R</code>, and <code>R/utils.R</code>.</p>
+<p>The package ships with <strong>191 unit tests</strong> that exercise every tool wrapper, every dispatch branch, and every utility — yielding <strong>98% line coverage</strong> across <code>R/run.R</code>, <code>R/tools.R</code>, <code>R/utils.R</code>, and <code>R/db.R</code>.</p>
 <p>Run the suite locally:</p>
 <div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Plain run (fast)</span></span>
@@ -1045,16 +1099,16 @@
 <span id="cb22-9"><a href="#cb22-9" tabindex="-1"></a>├── RELEASE_CHECKLIST     <span class="co"># What to check during launching a new version</span></span>
 <span id="cb22-10"><a href="#cb22-10" tabindex="-1"></a>├── R<span class="sc">/</span></span>
 <span id="cb22-11"><a href="#cb22-11" tabindex="-1"></a><span class="er">|</span>   ├── run.R             <span class="co"># Entry point: run() → mcp_server(tools = all_tools()), server instructions</span></span>
-<span id="cb22-12"><a href="#cb22-12" tabindex="-1"></a><span class="sc">|</span>   ├── tools.R           <span class="co"># All 32 ellmer::tool() definitions</span></span>
+<span id="cb22-12"><a href="#cb22-12" tabindex="-1"></a><span class="sc">|</span>   ├── tools.R           <span class="co"># All 33 ellmer::tool() definitions</span></span>
 <span id="cb22-13"><a href="#cb22-13" tabindex="-1"></a><span class="sc">|</span>   ├── utils.R           <span class="co"># parse_date(), slim_ts(), safe_to_csv(), safe_to_cache()</span></span>
 <span id="cb22-14"><a href="#cb22-14" tabindex="-1"></a><span class="sc">|</span>   └── db.R              <span class="co"># In-memory DuckDB singleton + sql_query / list / describe / export helpers</span></span>
 <span id="cb22-15"><a href="#cb22-15" tabindex="-1"></a>├── tests</span>
 <span id="cb22-16"><a href="#cb22-16" tabindex="-1"></a><span class="sc">|</span>   ├── testthat.R        <span class="co"># Test framework helper</span></span>
 <span id="cb22-17"><a href="#cb22-17" tabindex="-1"></a><span class="sc">|</span>   └── testthat</span>
-<span id="cb22-18"><a href="#cb22-18" tabindex="-1"></a><span class="sc">|</span>       ├── test<span class="sc">-</span>run.R    <span class="co"># Unit tests of run.R (16 tests)</span></span>
-<span id="cb22-19"><a href="#cb22-19" tabindex="-1"></a><span class="sc">|</span>       ├── test<span class="sc">-</span>tools.R  <span class="co"># Unit tests of tools.R (68 tests)</span></span>
-<span id="cb22-20"><a href="#cb22-20" tabindex="-1"></a><span class="sc">|</span>       ├── test<span class="sc">-</span>utils.R  <span class="co"># Unit tests of utils.R (21 tests)</span></span>
-<span id="cb22-21"><a href="#cb22-21" tabindex="-1"></a><span class="sc">|</span>       └── test<span class="sc">-</span>db.R     <span class="co"># Unit tests of db.R (43 tests)</span></span>
+<span id="cb22-18"><a href="#cb22-18" tabindex="-1"></a><span class="sc">|</span>       ├── test<span class="sc">-</span>run.R    <span class="co"># Unit tests of run.R (19 tests)</span></span>
+<span id="cb22-19"><a href="#cb22-19" tabindex="-1"></a><span class="sc">|</span>       ├── test<span class="sc">-</span>tools.R  <span class="co"># Unit tests of tools.R (93 tests)</span></span>
+<span id="cb22-20"><a href="#cb22-20" tabindex="-1"></a><span class="sc">|</span>       ├── test<span class="sc">-</span>utils.R  <span class="co"># Unit tests of utils.R (24 tests)</span></span>
+<span id="cb22-21"><a href="#cb22-21" tabindex="-1"></a><span class="sc">|</span>       └── test<span class="sc">-</span>db.R     <span class="co"># Unit tests of db.R (55 tests)</span></span>
 <span id="cb22-22"><a href="#cb22-22" tabindex="-1"></a>├── inst</span>
 <span id="cb22-23"><a href="#cb22-23" tabindex="-1"></a><span class="sc">|</span>   └── skills</span>
 <span id="cb22-24"><a href="#cb22-24" tabindex="-1"></a><span class="sc">|</span>       └── entsoe<span class="sc">-</span>market<span class="sc">-</span>data</span>
@@ -1069,7 +1123,7 @@
 <div class="section level3">
 <h3 id="token-budget-design">Token budget design<a class="anchor" aria-label="anchor" href="#token-budget-design"></a>
 </h3>
-<p>Tool results from the 21 time-series tools are inserted into an in-process <strong>DuckDB</strong> (in-memory, per session) and the LLM gets a compact envelope back — table name, row count, column schema, a 5-row preview, and an SQL hint. The LLM then issues SQL via <code>sql_query</code> to aggregate, filter, or join inside the container, so only the <em>aggregated</em> result ever reaches the prompt context. <code>slim_ts()</code> still drops constant metadata columns before insertion to save memory and preview tokens. The 5 EIC lookup tools and <code>get_news</code> keep their direct-CSV path because they’re small and interactive.</p>
+<p>Tool results from the time-series tools are inserted into an in-process <strong>DuckDB</strong> (in-memory, per session) and the LLM gets a compact envelope back — table name, row count, column schema, a 5-row preview, and an SQL hint. The LLM then issues SQL via <code>sql_query</code> to aggregate, filter, or join inside the container, so only the <em>aggregated</em> result ever reaches the prompt context. <code>slim_ts()</code> still drops constant metadata columns before insertion to save memory and preview tokens. The EIC lookup tools and <code>get_news</code> keep their direct-CSV path because they’re small and interactive.</p>
 <hr>
 </div>
 </div>
